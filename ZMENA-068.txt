@@ -1,0 +1,38 @@
+eTechLog – změna Z-068
+Verze: 0.7.30 (navazuje na Z-067 / 0.7.29)
+Datum: 2026-11-28
+
+- Stránka deníku: tlačítko „+ Přidat let“ (vpravo nahoře u stránkování; když neprobíhá jiný let).
+  Nejdřív se zeptá „Let s OFP, nebo bez OFP?“:
+  · Let s OFP – nahrát PDF: po nahrání se rovnou otevře nahrané OFP (i starší, zapisované dodatečně),
+    případně jde vybrat už nahrané a nezahájené OFP.
+  · Let bez OFP: na iPadu posádky otevře přehled dne s kartou zahájení letu, v kanceláři formulář.
+- Přihlášení do Kanceláře: tlačítko „‹ Zpět na výběr letadla“ přejmenováno na „‹ Zpět“.
+- Správa – nové uspořádání:
+  · nahoře rozcestník částí (Provozovatel, Letadla, Uživatelé, OFP, Záloha a synchronizace, …),
+  · pořadí: provozovatel → letadla → uživatelé → pravidla OFP → záloha/synchronizace → lety z papíru → test,
+  · letadla a uživatelé přes celou šířku (už se nic neořezává, žádné prázdné místo v panelech),
+  · letadla: registrace, typ, výr. číslo, stav, TTAF, cykly, první stránka,
+  · uživatelé: role jako štítky, licence, přihlášení na webu; neaktivní na konci a šedě,
+  · na telefonu se tabulky zobrazí jako přehledné řádky s tlačítkem Upravit.
+
+Návrat
+- Na 0.7.29: eatl-Z-067-v0.7.29.zip. (Žádné nové záznamy, jen rozhraní.)
+
+Nahrání
+- Všechny soubory ze zipu (kromě ZMENA-068.txt) do kořene repozitáře eatl. config.js se nemění.
+Soubory:
+  CHANGELOG.md
+  README.md
+  app.css
+  app.js
+  atis.js
+  fonts.css
+  ftl.js
+  i18n.js
+  index.html
+  lang-en.js
+  manifest.webmanifest
+  sw.js
+  vercel.json
+  version.js

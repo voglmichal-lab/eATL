@@ -576,7 +576,7 @@ function renderSetup(){
 function renderLogin(users){
   const sel=UI.loginUser&&S.users[UI.loginUser];
   return `<div class="wrap"><div class="center">
-    <div class="chips"><button class="btn" data-act="office-off">‹ Zpět na výběr letadla</button></div>
+    <div class="chips"><button class="btn" data-act="office-off">‹ Zpět</button></div>
     <div><p class="label">Kancelář</p><h1>Přihlášení uživatele</h1></div>
     <div class="user-grid">${users.sort((a,b)=>a.name.localeCompare(b.name)).map(x=>`<button class="user-btn ${UI.loginUser===x.userId?'sel':''}" data-act="pick-user" data-id="${esc(x.userId)}"><b>${esc(x.name)}</b><span>${x.roles.map(r=>ROLE[r]).join(' · ')}${x.licence?' · '+esc(x.licence):''}</span></button>`).join('')}</div>
     ${sel?`<form id="login-form" class="panel" data-keep novalidate>
@@ -736,7 +736,8 @@ function viewLog(ac,u){
   }).join('');
   const dailies=S.daily[ac.acId+'|'+pg.date]||[];
   const pageDefs=ac.defects.filter(d=>pg.legs.some(l=>l.legId===d.pageLeg||(d.rect&&d.rect.atLeg===l.legId)));
-  return `${unfinishedBlock(ac,true)}<div class="panel-head">${pager}<span class="muted">Stránka = letadlo + den, max. ${PER_PAGE} letů</span></div>
+  const addBtn=can.leg(u)&&ac.isLive&&!ac.archived&&!ac.openLeg?`<button class="btn primary" data-act="log-add">${ICON.plus}Přidat let</button>`:'';
+  return `${unfinishedBlock(ac,true)}<div class="panel-head">${pager}<span class="log-side"><span class="muted">Stránka = letadlo + den, max. ${PER_PAGE} letů</span>${addBtn}</span></div>
   <article class="atl-page">
     <header class="atl-head">
       <div class="kv"><span class="label">Registrace</span><b>${esc(ac.reg)}</b></div>
@@ -1082,14 +1083,14 @@ function openPaperSeed(id){
 // admin: carry over the paper history of an aircraft going electronic (not tied to the test mode)
 function paperPanel(u){
   if(!has(u,'admin')||mode()!=='office')return '';const set=PAPER_SETS.uff;const ac=Object.values(S.ac).find(a=>a.reg===set.reg&&!a.archived);const done=paperDone(set,ac);
-  return `<div class="panel"><div class="panel-head"><div><p class="label">Přechod z papírového deníku</p><h2>Lety z papíru</h2></div></div>
+  return `<div class="panel adm-sec" id="adm-paper"><div class="panel-head"><div><p class="label">Přechod z papírového deníku</p><h2>Lety z papíru</h2></div></div>
     <p class="muted">Přepis papírových stránek ATL do e-deníku – s číslem papírové stránky, posádkou, časy a začátkem služby, aby navazovaly hodiny, cykly i doba služby posádek.</p>
     <div class="chips"><button class="btn" data-act="paper-seed" data-id="uff">Vložit lety ${set.reg} z papíru (${set.span}, str. ${set.pages[0].page}–${set.pages[set.pages.length-1].page})</button></div>
     <p class="muted" style="font-size:.86rem">${!ac?`Nejdřív založte letadlo ${set.reg}.`:done.length?`<span class="ann ok">vloženo</span> ${done.length} letů ze stránek ${set.pages[0].page}–${set.pages[set.pages.length-1].page}.`:'Zatím nevloženo.'}</p></div>`;
 }
 function testPanel(u){
   if(!has(u,'admin'))return '';const on=testOn();
-  return `<div class="panel test-panel"><div class="panel-head"><div><p class="label">Prozatímní – jen pro testování</p><h2>Testovací režim: mazání záznamů</h2></div><button class="btn ${on?'':'danger'}" data-act="test-toggle">${on?'Vypnout':'Zapnout'}</button></div>
+  return `<div class="panel test-panel adm-sec" id="adm-test"><div class="panel-head"><div><p class="label">Prozatímní – jen pro testování</p><h2>Testovací režim: mazání záznamů</h2></div><button class="btn ${on?'':'danger'}" data-act="test-toggle">${on?'Vypnout':'Zapnout'}</button></div>
     ${on?`<p class="muted">Jednotlivé záznamy se mažou v záložce <b>Mazání (test)</b> u letadla nebo odkazem „… (test)“ u letu, OFP, závady a CRS.</p>
     <div class="chips"><button class="btn danger" data-act="rec-reset" data-id="ops">Smazat všechny provozní záznamy</button><button class="btn danger" data-act="rec-reset" data-id="all">Začít úplně od nuly</button><button class="btn" data-act="dev-wipe">Vymazat data v tomto zařízení</button><button class="btn" data-act="paper-seed" data-id="wnd">Vložit lety OK-WND z papíru (10.–13. 11.)</button></div>
     <p class="muted" style="font-size:.86rem">Provozní záznamy = lety, OFP, závady, CRS, prohlídky, olej, uzemnění, security, přihlášení (letadla, uživatelé a nastavení zůstanou). „Od nuly“ smaže i je.</p>`
@@ -1379,8 +1380,8 @@ async function importOfp(file){
     const items=[];UI.ofpImport.forEach((o,i)=>{if(!chk('oi-'+i))return;const acId=v('oa-'+i);if(!acId)return;const ac2=S.ac[acId];const dd=ofpDefsNow({acId,type:o.type});items.push(['ofp.import',{ofpId:o.ofpId,acId,file:file.name,data:o,defs:dd}])});
     if(!items.length)fail('Nevybrali jste žádný OFP.');
     emit(items);closeSheet();toast(`Nahráno OFP: ${items.length}`);
-    // started from "Začít let": go straight to the OFP of this aircraft that is next to fly
-    if(UI.ofpAfter&&mode()==='office'){UI.ofpAfter=false;const ac=S.ac[UI.acId];const nx=ac&&plannedOfps(ac).sort((a,b)=>(a.date+a.std)<(b.date+b.std)?-1:1)[0];UI.tab='ofp';UI.ofpId=nx?nx.ofpId:null;render();window.scrollTo(0,0)}
+    // started from "Začít let" / "Přidat let": open the OFP just uploaded for this aircraft (earliest first) – also an older one written up afterwards
+    if(UI.ofpAfter){UI.ofpAfter=false;const ac=S.ac[UI.acId];const up=items.map(x=>x[1]).filter(x=>x.acId===UI.acId).map(x=>ofpOf(x.ofpId)).filter(o=>o&&!o.void&&!o.closed&&!ac.legs.some(l=>l.ofpId===o.ofpId)).sort((a,b)=>(a.date+a.std)<(b.date+b.std)?-1:1);const nx=up[0]||(ac&&plannedOfps(ac).sort((a,b)=>(a.date+a.std)<(b.date+b.std)?-1:1)[0]);if(mode()==='crew')UI.crewView='ofp';else UI.tab='ofp';UI.ofpId=nx?nx.ofpId:null;render();window.scrollTo(0,0)}
   }});
 }
 function ofpOf(id){return S.ofps[id]||null}
@@ -2230,33 +2231,37 @@ function viewAudit(ac){
 /* --- admin --- */
 function viewAdmin(u){
   const acs=Object.values(S.ac).sort((a,b)=>String(a.reg).localeCompare(String(b.reg)));
-  const users=Object.values(S.users).sort((a,b)=>a.name.localeCompare(b.name));
-  const c=S.cfg;
+  const users=Object.values(S.users).sort((a,b)=>(a.active===false)-(b.active===false)||a.name.localeCompare(b.name));
+  const c=S.cfg;const set=can.settings(u);
   const rules=(c.ofpRules||[]).filter(r=>r&&OFP_FL[r.k]);
-  const rulesPanel=`<div class="panel"><div class="panel-head"><div><p class="label">OFP – předvyplnění a limity</p><h2>${rules.length} ${rules.length===1?'pravidlo':rules.length>1&&rules.length<5?'pravidla':'pravidel'}</h2></div>${can.settings(u)?`<button class="btn sm" data-act="ofp-rules">Upravit</button>`:''}</div>
-    ${rules.length?`<div class="scroll-x"><table class="plain"><thead><tr><th>Pole</th><th>Typ letadla</th><th>Předvyplnit</th><th>Max</th></tr></thead><tbody>${rules.map(r=>`<tr><td>${esc(OFP_FL[r.k][1])}</td><td>${esc(r.type||'všechny')}</td><td class="mono">${esc(r.def||'–')}</td><td class="mono">${r.max?fmtN(num(r.max)):'–'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Žádná pravidla.</p>'}
-    <p class="muted" style="font-size:.86rem">Předvyplněné hodnoty se uloží do OFP při nahrání – pozdější změna nastavení už nahraná OFP nezmění. Max vzletová a přistávací hmotnost se navíc hlídá podle limitů v OFP.</p></div>`;
-  return rulesPanel+`<div class="panel"><div class="panel-head"><div><p class="label">Nastavení provozovatele</p><h2>${esc(c.opName)} · ${esc(c.aoc)}</h2></div>${can.settings(u)?`<button class="btn sm" data-act="settings-form">Upravit nastavení</button>`:'<span class="muted">Mění jen správce</span>'}</div>
-    <dl class="kvgrid"><dt>Domovské základny</dt><dd class="mono">${(c.bases||[]).map(esc).join(', ')||'–'}</dd>
+  const head=(id,lab,h2,btn)=>`<div class="panel-head"><div><p class="label">${lab}</p><h2>${h2}</h2></div>${btn||''}</div>`;
+  const nav=[['adm-op','Provozovatel'],['adm-ac','Letadla',acs.length],['adm-us','Uživatelé',users.filter(x=>x.active!==false).length],['adm-ofp','OFP',rules.length],['adm-data','Záloha a synchronizace']].concat(has(u,'admin')&&mode()==='office'?[['adm-paper','Lety z papíru']]:[]).concat(has(u,'admin')?[['adm-test','Testovací režim']]:[]);
+  const opPanel=`<section class="panel adm-sec" id="adm-op">${head('adm-op','Nastavení provozovatele',`${esc(c.opName||'–')}${c.aoc?` <span class="muted adm-aoc">${esc(c.aoc)}</span>`:''}`,set?`<button class="btn sm" data-act="settings-form">Upravit nastavení</button>`:'<span class="muted">Mění jen správce</span>')}
+    <dl class="kvgrid adm-kv"><dt>Domovské základny</dt><dd class="mono">${(c.bases||[]).map(esc).join(', ')||'–'}</dd>
     <dt>Doba letu a služby</dt><dd>${esc(FTL_BY[c.ftlBy]||c.ftlBy)}</dd>
     <dt>Pravidla</dt><dd>${esc(FTL_RULES[c.ftlRules]||c.ftlRules)}${c.omRef?` · <b>${esc(c.omRef)}</b>`:' · <span style="color:var(--caution)">chybí odkaz na OM</span>'}</dd>
     <dt>Nástup do služby</dt><dd>na základně ${esc(c.reportMin)} min · mimo základnu ${esc(c.reportMinAway??c.reportMin)} min před 1. off-blockem</dd>
     <dt>Ukončení služby</dt><dd>${esc(c.postMin)} min po posledním on-blocku</dd>
     <dt>Split duty</dt><dd>${c.splitDuty?`povolena dle OM · povinnosti a přesun ${esc(c.splitPrePost??30)} min`:'nepoužívá se'}</dd>
     <dt>Číslování stránek</dt><dd>${esc(PAGE_FMT[c.pageFmt||'seq'])}</dd>
-    <dt>Rychlé volby CRS</dt><dd>${(c.crsQuick||[]).length?(c.crsQuick||[]).map(esc).join(' · '):'žádné'}</dd></dl></div>
-  <div class="two">
-  <div class="panel"><div class="panel-head"><h2>Letadla</h2><button class="btn sm" data-act="ac-form">${ICON.plus}Přidat</button></div>
-    <div class="scroll-x"><table class="plain"><thead><tr><th>Registrace</th><th>Typ</th><th>První str.</th><th class="r">TTAF</th><th></th></tr></thead><tbody>${acs.map(a=>`<tr><td class="mono">${esc(a.reg)}${a.archived?' <span class="ann mute">archiv</span>':!a.isLive?' <span class="ann caution">nastavuje se</span>':''}</td><td>${esc(a.type||'–')}</td><td class="mono">${esc(a.startPage)}</td><td class="r mono">${hm(a.air)}</td><td><button class="btn sm" data-act="ac-form" data-id="${esc(a.acId)}">Upravit</button></td></tr>`).join('')}</tbody></table></div></div>
-  <div class="panel"><div class="panel-head"><h2>Uživatelé</h2><button class="btn sm" data-act="user-form">${ICON.plus}Přidat</button></div>
-    <div class="scroll-x"><table class="plain"><thead><tr><th>Jméno</th><th>Role</th><th>Licence / web</th><th></th></tr></thead><tbody>${users.map(x=>`<tr><td>${esc(x.name)}${x.active===false?' <span class="ann mute">neaktivní</span>':''}</td><td>${x.roles.map(r=>ROLE[r]).join(', ')}${x.crsAuth&&has(x,'mech')?' <span class="ann ok">CRS</span>':''}</td><td class="mono">${esc(x.licence||'–')}${x.email?`<br><span class="muted" style="font-size:.84rem">web: ${esc(x.email)}</span>`:''}</td><td><button class="btn sm" data-act="user-form" data-id="${esc(x.userId)}">Upravit</button></td></tr>`).join('')}</tbody></table></div></div>
-  <div class="panel"><h2>Záloha a obnova</h2>
+    <dt>Rychlé volby CRS</dt><dd>${(c.crsQuick||[]).length?(c.crsQuick||[]).map(esc).join(' · '):'žádné'}</dd></dl></section>`;
+  const acPanel=`<section class="panel adm-sec" id="adm-ac">${head('adm-ac','Flotila','Letadla',`<button class="btn sm" data-act="ac-form">${ICON.plus}Přidat letadlo</button>`)}
+    ${acs.length?`<div class="scroll-x"><table class="plain adm-t adm-cards"><thead><tr><th>Registrace</th><th>Typ</th><th>Výr. číslo</th><th>Stav</th><th class="r">TTAF</th><th class="r">Cykly</th><th>První str.</th><th></th></tr></thead><tbody>${acs.map(a=>`<tr class="${a.archived?'off':''}"><td class="mono nw"><b>${esc(a.reg)}</b><span class="s-only adm-sub">${a.archived?'<span class="ann mute">archiv</span>':!a.isLive?'<span class="ann caution">nastavuje se</span>':`<span class="ann ${a.status}">${STATUS_LABEL[a.status]||''}</span>`}<span class="muted">${esc(a.type||'–')} · TTAF ${hm(a.air)} · ${esc(a.cyc??'–')} cyklů</span></span></td><td class="nw">${esc(a.type||'–')}</td><td class="mono nw">${esc(a.msn||'–')}</td><td>${a.archived?'<span class="ann mute">archiv</span>':!a.isLive?'<span class="ann caution">nastavuje se</span>':`<span class="ann ${a.status}">${STATUS_LABEL[a.status]||''}</span>`}</td><td class="r mono nw">${hm(a.air)}</td><td class="r mono nw">${esc(a.cyc??'–')}</td><td class="mono nw">${esc(a.startPage||'–')}</td><td class="act"><button class="btn sm" data-act="ac-form" data-id="${esc(a.acId)}">Upravit</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Zatím žádné letadlo.</p>'}</section>`;
+  const usPanel=`<section class="panel adm-sec" id="adm-us">${head('adm-us','Lidé a oprávnění','Uživatelé',`<button class="btn sm" data-act="user-form">${ICON.plus}Přidat uživatele</button>`)}
+    <div class="scroll-x"><table class="plain adm-t adm-users adm-cards"><thead><tr><th>Jméno</th><th>Role</th><th>Licence</th><th>Přihlášení na webu</th><th></th></tr></thead><tbody>${users.map(x=>`<tr class="${x.active===false?'off':''}"><td class="nw"><b>${esc(x.name)}</b>${x.active===false?' <span class="ann mute">neaktivní</span>':''}<span class="s-only adm-sub"><span class="roles">${x.roles.map(r=>`<span class="role">${esc(ROLE[r]||r)}</span>`).join('')}${x.crsAuth&&has(x,'mech')?'<span class="ann ok">CRS</span>':''}</span>${x.licence||x.email?`<span class="muted">${[x.licence?`<span class="mono">${esc(x.licence)}</span>`:'',x.email?'web: '+esc(x.email):''].filter(Boolean).join(' · ')}</span>`:''}</span></td><td><span class="roles">${x.roles.map(r=>`<span class="role">${esc(ROLE[r]||r)}</span>`).join('')}${x.crsAuth&&has(x,'mech')?'<span class="ann ok">CRS</span>':''}</span></td><td class="mono nw">${esc(x.licence||'–')}</td><td class="muted adm-mail">${x.email?esc(x.email):'–'}</td><td class="act"><button class="btn sm" data-act="user-form" data-id="${esc(x.userId)}">Upravit</button></td></tr>`).join('')}</tbody></table></div></section>`;
+  const rulesPanel=`<section class="panel adm-sec" id="adm-ofp">${head('adm-ofp','OFP – předvyplnění a limity',`${rules.length} ${rules.length===1?'pravidlo':rules.length>1&&rules.length<5?'pravidla':'pravidel'}`,set?`<button class="btn sm" data-act="ofp-rules">Upravit</button>`:'')}
+    ${rules.length?`<div class="scroll-x"><table class="plain adm-t"><thead><tr><th>Pole</th><th>Typ letadla</th><th>Předvyplnit</th><th class="r">Max</th></tr></thead><tbody>${rules.map(r=>`<tr><td>${esc(OFP_FL[r.k][1])}</td><td>${esc(r.type||'všechny')}</td><td class="mono">${esc(r.def||'–')}</td><td class="r mono">${r.max?fmtN(num(r.max)):'–'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Žádná pravidla.</p>'}
+    <p class="muted adm-note">Předvyplněné hodnoty se uloží do OFP při nahrání – pozdější změna nastavení už nahraná OFP nezmění. Max vzletová a přistávací hmotnost se navíc hlídá podle limitů v OFP.</p></section>`;
+  const dataPanel=`<div class="two adm-sec" id="adm-data">
+  <section class="panel">${head('','Data','Záloha a obnova')}
     <p class="muted">Data leží ve sdílené databázi a zároveň v každém zařízení, které deník otevřelo. Úplná záloha je celý log podpisů – z něj se dá cokoliv obnovit.</p>
     <div class="chips"><button class="btn" data-act="export-json">Stáhnout úplnou zálohu (JSON)</button><button class="btn" data-act="export-legs">Lety vybraného letadla (CSV)</button></div>
     <label class="fld"><span>Obnovit ze zálohy</span><input type="file" id="import-file" accept=".json,application/json"></label>
-    <p class="muted" style="font-size:.86rem">Obnova jen doplní záznamy, které chybí. Nic nepřepíše ani nesmaže.</p></div>
-  <div class="panel"><h2>Synchronizace tohoto zařízení</h2>${syncDetails()}</div>
-  </div>${paperPanel(u)}${testPanel(u)}`;
+    <p class="muted adm-note">Obnova jen doplní záznamy, které chybí. Nic nepřepíše ani nesmaže.</p></section>
+  <section class="panel">${head('','Toto zařízení','Synchronizace')}${syncDetails()}</section>
+  </div>`;
+  return `<nav class="adm-nav" aria-label="Části správy">${nav.map(([id,t,n])=>`<button type="button" class="chip" data-act="adm-go" data-id="${id}">${t}${n!=null?` <span class="muted">${n}</span>`:''}</button>`).join('')}</nav>
+  <div class="adm">${opPanel}${acPanel}${usPanel}${rulesPanel}${dataPanel}${paperPanel(u)}${testPanel(u)}</div>`;
 }
 function syncDetails(){
   const s=syncInfo();
@@ -2636,11 +2641,12 @@ async function crewClose(){
 
 /* --- start / close flight from the office view (same events, in a sheet) --- */
 function openStartChoice(){
-  const ac=S.ac[UI.acId];if(!ac)return;if(ac.openLeg){openCloseFlight();return}
+  const ac=S.ac[UI.acId];if(!ac)return;if(ac.openLeg){if(mode()==='crew'){UI.crewView='today';render();window.scrollTo(0,0)}else openCloseFlight();return}
   const pl=plannedOfps(ac).sort((a,b)=>(a.date+a.std)<(b.date+b.std)?-1:1);
-  openSheet('Začít let – '+ac.reg,`<div class="start-choice">
+  openSheet('Přidat let – '+ac.reg,`<div class="start-choice">
+    <p class="muted">Let s OFP, nebo bez OFP?</p>
     ${pl.length?`<div><p class="label">Nahraná OFP – zatím nezahájená</p><div class="sres">${pl.map(o=>`<button type="button" data-act="ofp-open" data-id="${esc(o.ofpId)}"><span class="k">${esc(o.flt)}</span><span>${esc(o.dep)} → ${esc(o.des)} · ${fmtDate(o.date)} · STD ${esc(o.std)}Z</span></button>`).join('')}</div></div>`:''}
-    <label class="btn big primary choice">${ICON.plus}<span>Nahrát OFP (PDF)<small>let se pak vede podle OFP</small></span><input type="file" id="ofp-file-s" accept="application/pdf,.pdf" hidden></label>
+    <label class="btn big primary choice">${ICON.plus}<span>Let s OFP – nahrát PDF<small>let se pak vede podle OFP</small></span><input type="file" id="ofp-file-s" accept="application/pdf,.pdf" hidden></label>
     <button type="button" class="btn big choice" data-act="start-noofp"><span>Let bez OFP<small>přelet, OFP nejde nahrát</small></span></button></div>`,{focus:false});
 }
 function openStartFlight(ofpId){
@@ -3766,7 +3772,9 @@ document.addEventListener('click',e=>{
     case 'pf':UI.draft.pf=id;saveDraft();render();break;
     case 'divert':UI.draft.divert=true;saveDraft();render();break;
     case 'start-flight':openStartChoice();break;
-    case 'start-noofp':closeSheet();openStartFlight();break;
+    case 'start-noofp':closeSheet();if(mode()==='crew'){UI.crewView='today';UI.noOfp=true;if(UI.draft.ofpId){UI.draft={};saveDraft()}render();setTimeout(()=>{const c=document.querySelector('.step.next');if(c)c.scrollIntoView({block:'start',behavior:'smooth'})},40)}else openStartFlight();break;
+    case 'log-add':openStartChoice();break;
+    case 'adm-go':{const el=document.getElementById(id);if(el){const hdr=document.querySelector('.top');const off=(hdr?hdr.getBoundingClientRect().height:0)+10;window.scrollTo({top:Math.max(0,el.getBoundingClientRect().top+window.scrollY-off),behavior:'smooth'})}break}
     case 'close-flight':openCloseFlight();break;
     case 'sheet-to':{const el=document.getElementById('f-to');if(el){el.value=id;if(sheetLive)sheetLive()}break}
     case 'sldg':{const el=document.getElementById('s-ldg');if(el)el.value=Math.min(20,Math.max(1,(parseInt(el.value,10)||1)+parseInt(id,10)));break}
