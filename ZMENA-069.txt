@@ -1,0 +1,48 @@
+eTechLog – změna Z-069
+Verze: 0.7.31 (navazuje na Z-068 / 0.7.30)
+Datum: 2026-11-30
+
+Telefon (testováno na šířce 360 px = Samsung Galaxy, i 412 px; iPad beze změny)
+- Hlavička: dva řádky místo čtyř. Nahoře název a vzhled, pod tím stav synchronizace a tlačítko se jménem.
+  Jméno otevře nabídku: Můj účet · Režim posádky / Konec dne · Odhlásit.
+- Stránka deníku: každý let jako karta – trasa a Detail nahoře, pod tím časy (off-blk, vzlet, přistání, on-blk),
+  let / blok / přistání / APP, palivo, druh, posádka, podpis. Žádné posouvání tabulky do strany.
+  Součty: krátké popisky (Převod / Tato str. / Celkem), čísla se nelámou.
+  „+ Přidat let“ přes celou šířku, pravidlo „Stránka = letadlo + den…“ na telefonu skryté.
+- Akce u letadla: sudá mřížka dvou sloupců, hlavní tlačítko přes celou šířku.
+- Rozdělaná prohlídka: „Pokračovat v prohlídce“ už jen jednou (v řádku rozdělané prohlídky).
+- Formulář letu (OFP): na úzkém telefonu přetékal doprava (posádka, Základní údaje z OFP) – opraveno
+  obecně, platí pro všechny mřížky a panely.
+- „Přidat let“: ikona ve vlastním čtverečku vlevo, text vlevo, šipka vpravo; nic se nepřekrývá.
+
+Klávesnice (ATIS, STAR, ATC)
+- Klávesy mají nahoře tenký barevný proužek podle skupiny: přiblížení, varianta, strana dráhy, stav dráhy,
+  vítr, dohlednost, jevy, oblačnost, vývoj (ATC: výška, směr, rychlost, spojení). Nad klávesami legenda.
+- Skupina, která patří k vyplňovanému poli, svítí, ostatní jsou ztlumené (fungují dál).
+  TL, T/DP, QNH: ztlumené všechny – stačí číslice.
+- Rozsvícená klávesa (co je teď nastavené, např. G = nárazy) má rámeček a ✓ místo bílé výplně,
+  aby nevypadala jako hlavní tlačítko.
+- „Další ›“ ukazuje, které pole přijde (RWY, VÍTR, …).
+- Řádky ATIS: TEMPO / BECMG / NOSIG spolu v posledním řádku vedle STAV RWY; RVR a JEVY za CB / TCU / VV.
+- Na telefonu zůstává vyplňované pole vidět nad klávesnicí.
+
+Návrat
+- Na 0.7.30: eatl-Z-068-v0.7.30.zip. (Žádné nové záznamy, jen rozhraní.)
+
+Nahrání
+- Všechny soubory ze zipu (kromě ZMENA-069.txt) do kořene repozitáře eatl. config.js se nemění.
+Soubory:
+  CHANGELOG.md
+  README.md
+  app.css
+  app.js
+  atis.js
+  fonts.css
+  ftl.js
+  i18n.js
+  index.html
+  lang-en.js
+  manifest.webmanifest
+  sw.js
+  vercel.json
+  version.js

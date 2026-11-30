@@ -464,6 +464,7 @@ const can={
 
 /* ---------- render ---------- */
 const ICON={
+  doc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 17v-6"/><path d="m9 14 3-3 3 3"/></svg>',
   cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
   sun:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
   moon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
@@ -489,14 +490,25 @@ function themeBtn(){const t=themeGet();return `<button type="button" class="btn 
 function header(){
   const u=me();const crew=mode()==='crew';const bac=BIND&&S.ac[BIND];
   let right='';
-  if(crew){if(crewValid()){right=`<div class="who"><span><b>${esc(u.name)}</b></span><button class="btn sm" data-act="acct">Můj účet</button><button class="btn sm" data-act="crew-end">Konec dne</button><button class="btn sm" data-act="crew-logout">Odhlásit</button></div>`}}
-  else if(u&&personal())right=`<div class="who"><span><b>${esc(u.name)}</b> · ${u.roles.map(r=>ROLE[r]).join(', ')}</span><button class="btn sm" data-act="acct">Můj účet</button><button class="btn sm" data-act="dev-logout">Odhlásit</button></div>`;
-  else if(u)right=`<div class="who"><span><b>${esc(u.name)}</b> · ${u.roles.map(r=>ROLE[r]).join(', ')}</span><button class="btn sm" data-act="acct">Můj účet</button><button class="btn sm" data-act="office-off">Režim posádky</button><button class="btn sm" data-act="logout">Odhlásit</button></div>`;
+  // on a phone the row of buttons gives way to one button with the name; it opens the same choices (whoMenu)
+  const wm=u?`<button class="btn sm who-m" data-act="who-menu" aria-haspopup="dialog"><span>${esc(u.name)}</span><span aria-hidden="true">▾</span></button>`:'';
+  if(crew){if(crewValid()){right=`<div class="who"><span><b>${esc(u.name)}</b></span><button class="btn sm" data-act="acct">Můj účet</button><button class="btn sm" data-act="crew-end">Konec dne</button><button class="btn sm" data-act="crew-logout">Odhlásit</button>${wm}</div>`}}
+  else if(u&&personal())right=`<div class="who"><span><b>${esc(u.name)}</b> · ${u.roles.map(r=>ROLE[r]).join(', ')}</span><button class="btn sm" data-act="acct">Můj účet</button><button class="btn sm" data-act="dev-logout">Odhlásit</button>${wm}</div>`;
+  else if(u)right=`<div class="who"><span><b>${esc(u.name)}</b> · ${u.roles.map(r=>ROLE[r]).join(', ')}</span><button class="btn sm" data-act="acct">Můj účet</button><button class="btn sm" data-act="office-off">Režim posádky</button><button class="btn sm" data-act="logout">Odhlásit</button>${wm}</div>`;
   return `<header class="top"><div class="top-in wrap">
     <div class="brand"><span class="brand-mark">ATL</span><div><b>${S.cfg.opName?esc(S.cfg.opName)+' ':''}eTechLog</b><small>${crew&&bac?'iPad · '+esc(bac.reg):S.cfg.aoc?esc(S.cfg.aoc):'nenastaveno'} · testovací verze</small></div></div>
     <button class="pill" id="syncpill" data-act="sync-panel" aria-label="Stav synchronizace"></button>
     ${themeBtn()}${right}
   </div></header>${testOn()?`<div class="testband">TESTOVACÍ REŽIM – záznamy jde mazat (Kancelář → Správa). Před ostrým provozem vypnout.</div>`:''}`;
+}
+
+function openWhoMenu(){
+  const u=me();if(!u)return;const crew=mode()==='crew';
+  const b=(act,label,cls)=>`<button type="button" class="btn big ${cls||''}" data-act="${act}">${label}</button>`;
+  const items=crew?[b('acct','Můj účet'),b('crew-end','Konec dne'),b('crew-logout','Odhlásit','danger')]
+    :personal()?[b('acct','Můj účet'),b('dev-logout','Odhlásit','danger')]
+    :[b('acct','Můj účet'),b('office-off','Režim posádky'),b('logout','Odhlásit','danger')];
+  openSheet(u.name,`<div class="who-menu"><p class="muted">${crew?'Posádka':u.roles.map(r=>ROLE[r]).join(', ')}${crew&&BIND&&S.ac[BIND]?' · '+esc(S.ac[BIND].reg):''}</p>${items.join('')}</div>`,{focus:false});
 }
 
 let renderPending=false;
@@ -615,7 +627,8 @@ function renderApp(){
     if(ac.openLeg)acts.push(`<button class="btn primary" data-act="close-flight">${ICON.check}Uzavřít let ${esc(ac.openLeg.from)} → ${esc(ac.openLeg.to)}</button>`);
     else{acts.push(`<button class="btn primary" data-act="start-flight">${ICON.plus}Začít let</button>`);if(has(u,'camo'))acts.push(`<button class="btn" data-act="leg-form">Zapsat let ručně (z papíru)</button>`)}
   }
-  if(can.svc(u))acts.push(`<button class="btn ${can.leg(u)?'':'primary'}" data-act="insp-start">${ICON.clip}${inspDraft(u)?'Pokračovat v prohlídce':'Provést prohlídku'}</button>`);
+  // an unfinished inspection has its own line with Pokračovat / Zahodit (inspAwayNote) – not a second button here
+  if(can.svc(u)){if(!inspAwayNote(u))acts.push(`<button class="btn ${can.leg(u)?'':'primary'}" data-act="insp-start">${ICON.clip}${inspDraft(u)?'Pokračovat v prohlídce':'Provést prohlídku'}</button>`)}
   else if(can.daily(u)&&has(u,'mech'))acts.push(`<button class="btn" data-act="daily-form">${ICON.clip}Prohlídka</button>`);
   acts.push(`<button class="btn" data-act="defect-form">${ICON.alert}Zapsat závadu</button>`);
   if(can.crs(u))acts.push(`<button class="btn" data-act="crs-form">${ICON.check}Uvolnit do provozu (CRS)</button>`);else if(can.prepCrs(u))acts.push(`<button class="btn" data-act="crs-form">${ICON.check}Připravit uvolnění (CRS)</button>`);
@@ -726,18 +739,18 @@ function viewLog(ac,u){
     const gap=l.gap?`<tr class="gaprow"><td colspan="16">Přerušený řetězec: předchozí let přistál v <b class="mono">${esc(l.gap)}</b>, tento odlétá z <b class="mono">${esc(l.from)}</b>. Chybí zápis, nebo jde o přelet mimo deník?</td></tr>`:'';
     const op=l.state==='open'&&!l.void;
     return gap+`<tr class="${l.void?'void':''} ${S.out.has(l.ev)?'pending':''} ${op?'openrow':''}">
-      <td class="mono">${l.idx}</td><td class="mono">${esc(l.from)}</td><td class="mono">${esc(l.to)}</td>
-      <td class="mono">${dash(l.out)}</td><td class="mono">${dash(l.off)}</td><td class="mono">${dash(l.on)}</td><td class="mono">${dash(l.in)}</td>
-      <td class="mono">${l.state==='open'?'–':hm(l.air)}</td><td class="mono">${l.state==='open'?'–':hm(l.block)}</td><td class="mono">${l.state==='open'?'–':esc(l.ldg)}</td><td class="mono" style="white-space:nowrap">${l.state==='open'?'–':dash(l.app)}</td><td class="mono" style="font-size:.84rem;white-space:nowrap">${l.fuelBlk!=null&&l.fuelBlk!==''?`+${fmtN(l.fuelUp)} L<br>odl. ${fmtN(l.fuelBlk)}${l.fuelMin?` <span class="muted">(min ${fmtN(l.fuelMin)})</span>`:''}${l.fuelRem!=null&&l.fuelRem!==''?`<br>přist. ${fmtN(l.fuelRem)} · sp. ${fmtN(l.fuelBurn)}`:''}${parseOil(l.oil)?`<br>olej ${esc(l.oil)} l`:''}`:'–'}</td>
-      <td>${esc(KIND[l.kind]||l.kind||'')}${l.fno?`<br><span class="mono muted">${esc(l.fno)}</span>`:''}</td>
-      <td class="sig">${esc(pic?pic.name:'–')}${l.pf&&l.pf===l.pic?' <span class="ann info" style="font-size:.62rem;padding:0 4px">PF</span>':''}<small>SIC ${sic?esc(sic.name):l.sicTxt?esc(l.sicTxt)+' <span class="ann caution" style="font-size:.6rem;padding:0 4px">ověřit</span>':'–'}${(l.pf&&l.sic&&l.pf===l.sic)||l.pf==='ext'?' · PF':''}</small></td>
-      <td class="sig">${l.state==='open'?'<span class="ann info">Probíhá</span>':`${esc(l.signed.name)}<small>${fmtTs(l.signed.at)}</small>`}${l.sec?`<small>SEC ${esc(l.sec.time)}Z · ${esc(l.sec.byName||'')}</small>`:''}${flags.length?`<div class="flags">${flags.join('')}</div>`:''}</td>
-      <td class="keep"><div style="display:grid;gap:6px;justify-items:stretch">${op?`<button class="btn sm primary" data-act="complete-leg" data-id="${esc(l.legId)}">Uzavřít let</button>`:''}<button class="btn sm" data-act="leg-detail" data-id="${esc(l.legId)}">Detail</button>${crsOf(l).map(c=>`<span class="ann ok" title="${esc(c.name)} ${fmtTs(c.at)}">CRS ✓</span>`).join('')}${rectOf(l).map(d=>`<span class="ann ok" title="${esc(d.no)} · ${esc(d.rect.name)} ${fmtTs(d.rect.at)}">CRS ✓</span>`).join('')}</div></td></tr>`;
+      <td class="mono c-idx">${l.idx}</td><td class="mono c-from">${esc(l.from)}</td><td class="mono c-to">${esc(l.to)}</td>
+      <td class="mono c-t" data-l="Off-blk">${dash(l.out)}</td><td class="mono c-t" data-l="Vzlet">${dash(l.off)}</td><td class="mono c-t" data-l="Přist.">${dash(l.on)}</td><td class="mono c-t" data-l="On-blk">${dash(l.in)}</td>
+      <td class="mono c-t" data-l="Let">${l.state==='open'?'–':hm(l.air)}</td><td class="mono c-t" data-l="Blok">${l.state==='open'?'–':hm(l.block)}</td><td class="mono c-t" data-l="Ldg">${l.state==='open'?'–':esc(l.ldg)}</td><td class="mono c-t" data-l="APP" style="white-space:nowrap">${l.state==='open'?'–':dash(l.app)}</td><td class="mono c-w" data-l="Palivo" style="font-size:.84rem;white-space:nowrap">${l.fuelBlk!=null&&l.fuelBlk!==''?`+${fmtN(l.fuelUp)} L<br>odl. ${fmtN(l.fuelBlk)}${l.fuelMin?` <span class="muted">(min ${fmtN(l.fuelMin)})</span>`:''}${l.fuelRem!=null&&l.fuelRem!==''?`<br>přist. ${fmtN(l.fuelRem)} · sp. ${fmtN(l.fuelBurn)}`:''}${parseOil(l.oil)?`<br>olej ${esc(l.oil)} l`:''}`:'–'}</td>
+      <td class="c-w" data-l="Druh">${esc(KIND[l.kind]||l.kind||'')}${l.fno?`<br><span class="mono muted">${esc(l.fno)}</span>`:''}</td>
+      <td class="sig c-w" data-l="PIC / SIC">${esc(pic?pic.name:'–')}${l.pf&&l.pf===l.pic?' <span class="ann info" style="font-size:.62rem;padding:0 4px">PF</span>':''}<small>SIC ${sic?esc(sic.name):l.sicTxt?esc(l.sicTxt)+' <span class="ann caution" style="font-size:.6rem;padding:0 4px">ověřit</span>':'–'}${(l.pf&&l.sic&&l.pf===l.sic)||l.pf==='ext'?' · PF':''}</small></td>
+      <td class="sig c-w" data-l="Podpis">${l.state==='open'?'<span class="ann info">Probíhá</span>':`${esc(l.signed.name)}<small>${fmtTs(l.signed.at)}</small>`}${l.sec?`<small>SEC ${esc(l.sec.time)}Z · ${esc(l.sec.byName||'')}</small>`:''}${flags.length?`<div class="flags">${flags.join('')}</div>`:''}</td>
+      <td class="keep"><div class="keep-in">${op?`<button class="btn sm primary" data-act="complete-leg" data-id="${esc(l.legId)}">Uzavřít let</button>`:''}<button class="btn sm" data-act="leg-detail" data-id="${esc(l.legId)}">Detail</button>${crsOf(l).map(c=>`<span class="ann ok" title="${esc(c.name)} ${fmtTs(c.at)}">CRS ✓</span>`).join('')}${rectOf(l).map(d=>`<span class="ann ok" title="${esc(d.no)} · ${esc(d.rect.name)} ${fmtTs(d.rect.at)}">CRS ✓</span>`).join('')}</div></td></tr>`;
   }).join('');
   const dailies=S.daily[ac.acId+'|'+pg.date]||[];
   const pageDefs=ac.defects.filter(d=>pg.legs.some(l=>l.legId===d.pageLeg||(d.rect&&d.rect.atLeg===l.legId)));
   const addBtn=can.leg(u)&&ac.isLive&&!ac.archived&&!ac.openLeg?`<button class="btn primary" data-act="log-add">${ICON.plus}Přidat let</button>`:'';
-  return `${unfinishedBlock(ac,true)}<div class="panel-head">${pager}<span class="log-side"><span class="muted">Stránka = letadlo + den, max. ${PER_PAGE} letů</span>${addBtn}</span></div>
+  return `${unfinishedBlock(ac,true)}<div class="panel-head">${pager}<span class="log-side"><span class="muted log-rule">Stránka = letadlo + den, max. ${PER_PAGE} letů</span>${addBtn}</span></div>
   <article class="atl-page">
     <header class="atl-head">
       <div class="kv"><span class="label">Registrace</span><b>${esc(ac.reg)}</b></div>
@@ -751,9 +764,9 @@ function viewLog(ac,u){
       <tbody>${rows}</tbody></table></div>
     <div class="totals">
       <div class="h"></div><div class="h">Drak – let</div><div class="h">Blok</div><div class="h">Cykly</div>
-      <div class="label" style="align-self:center">Převod z předchozí strany</div><div class="v">${hm(pg.bfAir)}</div><div class="v">–</div><div class="v">${pg.bfCyc}</div>
-      <div class="label" style="align-self:center">Tato stránka</div><div class="v">${hm(pg.air)}</div><div class="v">${hm(pg.block)}</div><div class="v">${pg.ldg}</div>
-      <div class="label" style="align-self:center">Celkem k přenosu</div><div class="v strong">${hm(pg.cfAir)}</div><div class="v">–</div><div class="v strong">${pg.cfCyc}</div>
+      <div class="label" style="align-self:center"><span class="l-long">Převod z předchozí strany</span><span class="l-short">Převod</span></div><div class="v">${hm(pg.bfAir)}</div><div class="v">–</div><div class="v">${pg.bfCyc}</div>
+      <div class="label" style="align-self:center"><span class="l-long">Tato stránka</span><span class="l-short">Tato str.</span></div><div class="v">${hm(pg.air)}</div><div class="v">${hm(pg.block)}</div><div class="v">${pg.ldg}</div>
+      <div class="label" style="align-self:center"><span class="l-long">Celkem k přenosu</span><span class="l-short">Celkem</span></div><div class="v strong">${hm(pg.cfAir)}</div><div class="v">–</div><div class="v strong">${pg.cfCyc}</div>
     </div>
     <section class="sheet-sec"><span class="label">Prohlídky ${fmtDate(pg.date)}</span>
       ${dailies.length?`<div class="list">${dailies.map(d=>`<div class="line-item${d.insId?' tap" data-act="svc-detail" data-id="'+esc(d.insId)+'" role="button" tabindex="0':''}"><span class="ann ${d.insId&&svcOpenFlags(d).length?'caution':'ok'}">${esc(DLAB(d.kind))}${preSecLeg(ac,d)?' + security search':''}</span><span>${esc(d.name)}</span><span class="mono muted">${d.time||preSecLeg(ac,d)?fmtDate(d.date)+' '+esc(dailyHM(ac,d))+'Z':fmtTs(d.at)}</span>${d.tyres?`<span class="muted">Pneu N/L/P ${esc(d.tyres)} psi</span>`:''}${d.oil?`<span class="muted">Olej ${esc(d.oil)}</span>`:''}${d.brakes?'<span class="muted">Brzdy OK</span>':''}${d.notes?`<span>${esc(d.notes)}</span>`:''}</div>`).join('')}</div>`:`<p class="muted">Na tento den není podepsaná žádná prohlídka.</p>`}
@@ -2646,8 +2659,8 @@ function openStartChoice(){
   openSheet('Přidat let – '+ac.reg,`<div class="start-choice">
     <p class="muted">Let s OFP, nebo bez OFP?</p>
     ${pl.length?`<div><p class="label">Nahraná OFP – zatím nezahájená</p><div class="sres">${pl.map(o=>`<button type="button" data-act="ofp-open" data-id="${esc(o.ofpId)}"><span class="k">${esc(o.flt)}</span><span>${esc(o.dep)} → ${esc(o.des)} · ${fmtDate(o.date)} · STD ${esc(o.std)}Z</span></button>`).join('')}</div></div>`:''}
-    <label class="btn big primary choice">${ICON.plus}<span>Let s OFP – nahrát PDF<small>let se pak vede podle OFP</small></span><input type="file" id="ofp-file-s" accept="application/pdf,.pdf" hidden></label>
-    <button type="button" class="btn big choice" data-act="start-noofp"><span>Let bez OFP<small>přelet, OFP nejde nahrát</small></span></button></div>`,{focus:false});
+    <label class="btn big primary choice"><span class="ch-ic">${ICON.doc}</span><span class="ch-tx">Let s OFP – nahrát PDF<small>Celý let se pak vyplňuje v OFP</small></span><span class="ch-go" aria-hidden="true">›</span><input type="file" id="ofp-file-s" accept="application/pdf,.pdf" hidden></label>
+    <button type="button" class="btn big choice" data-act="start-noofp"><span class="ch-ic">${ICON.plane}</span><span class="ch-tx">Let bez OFP<small>Přelet, nebo OFP nejde nahrát</small></span><span class="ch-go" aria-hidden="true">›</span></button></div>`,{focus:false});
 }
 function openStartFlight(ofpId){
   const O=ofpId?ofpOf(ofpId):null;
@@ -3668,8 +3681,11 @@ document.addEventListener('click',e=>{
   const t=e.target.closest('[data-act]');if(!t)return;
   const act=t.dataset.act,id=t.dataset.id;
   if(['tab','crew-view','pick-ac','change-ac','logout','crew-logout','crew-end','office-on','office-off','page'].includes(act))ofpFlush();
+  // a choice in the phone menu: the menu closes first, the choice then opens its own sheet or page
+  if(t.closest('.who-menu'))closeSheet();
   switch(act){
     case 'close-sheet':closeSheet();break;
+    case 'who-menu':openWhoMenu();break;
     case 'pick-ac':UI.acId=id;UI.page=null;store.set('etl.ac',id);render();break;
     case 'tab':UI.tab=id;render();break;
     case 'page':if(id){UI.page=id;render()}break;

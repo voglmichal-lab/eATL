@@ -625,11 +625,12 @@ function refreshField(oid, key) {
 // keypad blocks: [label, caption, (unused), spans two columns]
 const RWY_TOK = [['ILS', ''], ['RNP', ''], ['LOC', 'localizer'], ['VOR', ''], ['NDB', ''], ['VISUAL', 'visual'], ['CIRCL', 'circling'], ['CAT II', 'ILS CAT II'],
   ['Z', 'varianta'], ['Y', 'varianta'], ['X', 'varianta'], null, ['L', 'left'], ['C', 'centre'], ['R', 'right']];
+// rows follow the ATIS: wind + visibility, cloud, the rest of the cloud + the keys that open another keypad (outlined, with an arrow –
+// they do not write a value themselves), the trend at the end
 const MET_TOK = [['VRB', 'variable'], ['G', 'gusting'], ['V', 'var. between'], ['CAVOK', ''], ['9999', '10 km +'],
   ['FEW', 'few'], ['SCT', 'scattered'], ['BKN', 'broken'], ['OVC', 'overcast'], ['NSC', 'no sig. cloud'],
-  ['CB', ''], ['TCU', ''], ['VV', 'vert. vis'], ['TEMPO', ''], ['BECMG', ''],
-  // the last row: NOSIG and the keys that open another keypad (outlined, with an arrow) – they do not write a value themselves
-  ['NOSIG', ''], ['RVR', 'runway vis. ›', null, 0, 'nav'], ['JEVY', 'déšť, mlha… ›', null, 0, 'nav'], ['STAV RWY', 'kontaminace · RWYCC ›', null, 1, 'nav']];
+  ['CB', ''], ['TCU', ''], ['VV', 'vert. vis'], ['RVR', 'runway vis. ›', null, 0, 'nav'], ['JEVY', 'déšť, mlha… ›', null, 0, 'nav'],
+  ['TEMPO', ''], ['BECMG', ''], ['NOSIG', ''], ['STAV RWY', 'kontaminace · RWYCC ›', null, 1, 'nav']];
 const WX_TOK = [['−', 'light'], ['+', 'heavy'], ['VC', 'vicinity'], ['SH', 'showers'], ['TS', 'thunderstorm'], ['RA', 'rain'], ['SN', 'snow'], ['DZ', 'drizzle'], ['FZ', 'freezing'], ['GR', 'hail'], ['BR', 'mist'], ['FG', 'fog'], ['HZ', 'haze'], ['PL', 'ice pellets'], null];
 const CLD_ROW = [['FEW', 'few'], ['SCT', 'scattered'], ['BKN', 'broken'], ['OVC', 'overcast'], ['NSC', 'no sig. cloud']];
 // trend: wind first (VRB, G), then visibility, weather and cloud – TEMPO / BECMG / NOSIG sit in the chips above
@@ -641,10 +642,32 @@ const TREND_TOK = [['VRB', 'variable'], ['G', 'gusting'], ['CAVOK', ''], ['9999'
 const TURN_TOK = [['STRAIGHT', 'straight ahead', null, 1], ['PASSING', 'when passing', null, 1], ['LEFT', 'turn left'], ['RIGHT', 'turn right'], ['HDG', 'heading'], ['SID', 'zpět na písmena']];
 const COND_TOK = [['DRY', 'dry'], ['WET', 'wet'], ['FROST', 'frost'], ['SLUSH', 'slush'], ['ST WATER', 'standing water'], ['DRY SNOW', 'dry snow'], ['WET SNOW', 'wet snow'], ['COMP SNOW', 'compacted snow'], ['ICE', 'ice'], ['WET ICE', 'wet ice'], null, null];
 const COV_TOK = ['25', '50', '75', '100'];
+// key groups: a thin coloured bar on top of the key and a legend above the keypad, so a key is found by its group;
+// the group(s) the current box takes stay bright, the others are dimmed (still usable)
+const GRP = { apr: 'přiblížení', var: 'varianta', side: 'strana dráhy', rwyc: 'stav dráhy', wind: 'vítr', vis: 'dohlednost', wx: 'jevy', cld: 'oblačnost', trend: 'vývoj',
+  lvl: 'výška', lat: 'směr', spd: 'rychlost', com: 'spojení' };
+const GOF = {}, AOF = {};
+for (const [g, xs] of [['apr', ['ILS', 'RNP', 'LOC', 'VOR', 'NDB', 'VISUAL', 'CIRCL', 'CAT II']], ['var', ['Z', 'Y', 'X']], ['side', ['L', 'C', 'R']], ['rwyc', ['STAV RWY']],
+  ['wind', ['VRB', 'G', 'V']], ['vis', ['CAVOK', '9999', 'RVR']], ['cld', ['FEW', 'SCT', 'BKN', 'OVC', 'NSC', 'CB', 'TCU', 'VV']], ['trend', ['TEMPO', 'BECMG', 'NOSIG']],
+  ['wx', ['JEVY', 'NSW', '−', '+', 'VC', 'SH', 'TS', 'RA', 'SN', 'DZ', 'FZ', 'GR', 'BR', 'FG', 'HZ', 'PL']]]) xs.forEach(x => GOF[x] = g);
+for (const [g, xs] of [['lvl', ['CLB', 'DES', 'FL', 'MAINT', 'EXPECT']], ['lat', ['HDG', 'DCT', 'LEFT', 'RIGHT', 'HOLD', 'OWN NAV']], ['spd', ['SPD', 'M.']], ['com', ['FREQ', 'QNH', 'SQ']]]) xs.forEach(x => AOF[x] = g);
+function grpOf(code) {
+  const i = String(code).indexOf(':'); if (i < 0) return ''; const p = code.slice(0, i), t = code.slice(i + 1);
+  if (p === 'rc' || p === 'rd' || p === 'rp') return 'rwyc'; if (p === 'wx') return 'wx'; if (p === 'at') return AOF[t] || ''; if (p === 'tok' || p === 'tr') return GOF[t] || ''; return '';
+}
+// which groups belong to the box being typed (no entry = all of them)
+const REL = { atis: { app: ['apr', 'var'], rwy: ['side', 'rwyc'], tl: [], wind: ['wind'], vis: ['vis'], rvr: ['vis'], cld: ['cld'], wx: ['wx', 'cld'], tdp: [], qnh: [] }, star: { app: ['apr', 'var'], rwy: ['side'] } };
+function paintGroups(d, rel) {
+  const keys = [...d.querySelectorAll('#ak-ctx .ak-key')], gs = [];
+  for (const b of keys) { const g = b.dataset.g; if (!g) continue; if (!gs.includes(g)) gs.push(g); if (rel && !rel.includes(g)) b.classList.add('fade') }
+  const lg = d.querySelector('#ak-legend'); if (!lg) return;
+  lg.innerHTML = gs.length > 1 || (gs.length && rel) ? gs.map(g => `<span class="ak-lg g-${g}${rel && !rel.includes(g) ? ' fade' : ''}">${GRP[g]}</span>`).join('') : '';
+  lg.hidden = !lg.innerHTML;
+}
 // label and sub-label shrink to the key width (--n / --m = number of characters), so no text ever spills out of a key
 function keyBtn(code, label, cls, small, dis) {
-  const n = Math.max(1, String(label).replace(/<[^>]*>/g, '').length), m = small ? String(small).length : 0;
-  return `<button type="button" class="ak-key${cls ? ' ' + cls : ''}" data-ak="${esc(code)}" style="--n:${n}${m ? ';--m:' + m : ''}"${dis ? ' disabled' : ''}><span class="kl">${label}</span>${small ? `<small>${esc(small)}</small>` : ''}</button>`
+  const n = Math.max(1, String(label).replace(/<[^>]*>/g, '').length), m = small ? String(small).length : 0, g = grpOf(code);
+  return `<button type="button" class="ak-key${cls ? ' ' + cls : ''}${g ? ' g-' + g : ''}"${g ? ` data-g="${g}"` : ''} data-ak="${esc(code)}" style="--n:${n}${m ? ';--m:' + m : ''}"${dis ? ' disabled' : ''}><span class="kl">${label}</span>${small ? `<small>${esc(small)}</small>` : ''}</button>`
 }
 // a lit key shows what is set now (G = the wind has gusts), not which keys belong to the field
 function grid(list, ON, prefix) { return list.map(x => x ? keyBtn((prefix || 'tok:') + x[0], esc(x[0]), 't' + (ON && ON.has(x[0]) ? ' on' : '') + (x[3] ? ' s2' : '') + (x[4] ? ' ' + x[4] : '') + (x[0].length > 5 ? ' sm' : ''), x[1]) : '<span></span>').join('') }
@@ -673,7 +696,7 @@ function dockEl() {
   let d = document.getElementById('akdock');
   if (!d) {
     d = document.createElement('div'); d.id = 'akdock'; d.className = 'ak-dock'; d.hidden = true;
-    d.innerHTML = '<div class="ak-in"><button type="button" class="ak-x" data-ak="x" aria-label="Zavřít klávesnici" title="Zavřít klávesnici">×</button><div class="ak-top"><span class="ak-title" id="ak-title"></span><span class="ak-hint" id="ak-hint"></span><div class="ak-chips" id="ak-chips"></div></div><div class="ak-grid"><div class="ak-ctx" id="ak-ctx"></div><div class="ak-dig" id="ak-dig"></div><div class="ak-act" id="ak-act"></div></div></div>';
+    d.innerHTML = '<div class="ak-in"><button type="button" class="ak-x" data-ak="x" aria-label="Zavřít klávesnici" title="Zavřít klávesnici">×</button><div class="ak-top"><span class="ak-title" id="ak-title"></span><span class="ak-hint" id="ak-hint"></span><div class="ak-chips" id="ak-chips"></div></div><div class="ak-legend" id="ak-legend" hidden></div><div class="ak-grid"><div class="ak-ctx" id="ak-ctx"></div><div class="ak-dig" id="ak-dig"></div><div class="ak-act" id="ak-act"></div></div></div>';
     document.body.appendChild(d);
   }
   return d;
@@ -730,9 +753,12 @@ function renderDock() {
   d.querySelector('#ak-dig').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(n => keyBtn('d:' + n, n, '', null, !ok(n))).join('')
     + (kind === 'taxi' ? keyBtn('tok:SPOJIT', 'SPOJIT', 't join', 'T A → TA') + keyBtn('d:0', '0', '', null, !ok('0')) + keyBtn('tok:RWY', 'RWY', 't' + (k === 'rwy' ? ' on' : ''), 'runway')
       : keyBtn('d:-', '−', '', null, !tdp) + keyBtn('d:0', '0', '', null, !ok('0')) + keyBtn('d:/', '/', '', null, !slash));
-  d.querySelector('#ak-act').innerHTML = keyBtn('bk', '⌫', 'bk', 'smazat') + keyBtn('next', 'Další ›', 't nx') + keyBtn('done', 'Hotovo', 't okk');
+  // Další › says where it goes (the next box), so the order of the ATIS is visible on the key
+  const nj = nextIdx(f);
+  d.querySelector('#ak-act').innerHTML = keyBtn('bk', '⌫', 'bk', 'smazat') + keyBtn('next', 'Další ›', 't nx', nj >= 0 ? f.L[nj].l : 'zavřít') + keyBtn('done', 'Hotovo', 't okk');
+  paintGroups(d, (REL[f.type] || {})[k]);
   const was = d.hidden; d.hidden = false;
-  requestAnimationFrame(() => { document.body.style.paddingBottom = (d.offsetHeight + 16) + 'px'; if (was || VIS !== f.key + f.o.ofpId) { VIS = f.key + f.o.ofpId; ensureVisible(domId(f.o, f.key)) } });
+  requestAnimationFrame(() => { document.body.style.paddingBottom = (d.offsetHeight + 16) + 'px'; if (was || VIS !== f.key + f.o.ofpId + '|' + ACT.s) { VIS = f.key + f.o.ofpId + '|' + ACT.s; ensureVisible(domId(f.o, f.key)) } });
 }
 // the note on the eTechLog keypad: letters, digits and a space (TWY _ CLSD puts the cursor where the taxiway goes)
 // the frequency being typed right after FREQ in a note ("…, FREQ 133.3" → "133.3"), else null
@@ -747,6 +773,7 @@ function renderNote(f) {
   ctx.innerHTML = Object.keys(PHON).map(x => keyBtn('nt:' + x, x, 't', PHON[x])).join('') + keyBtn('nt:/', '/', 't') + keyBtn('nt:,', ',', 't');
   d.querySelector('#ak-dig').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(n => keyBtn('nt:' + n, n)).join('') + keyBtn('nt:-', '−') + keyBtn('nt:0', '0') + keyBtn('nt:.', '.');
   d.querySelector('#ak-act').innerHTML = keyBtn('bk', '⌫', 'bk', 'smazat') + keyBtn('nt: ', 'Mezera', 't nx') + keyBtn('done', 'Hotovo', 't okk');
+  paintGroups(d, null);
   // right after FREQ: the frequency – digits lit, letters dimmed (still usable), the dot comes by itself after three digits
   if (noteFreq(note.slice(0, pos)) != null) {
     d.querySelectorAll('#ak-ctx [data-ak]').forEach(b => b.classList.add('dim'));
@@ -782,8 +809,11 @@ function notePress(f, code) {
   ACT.pos = pos; save(f.o, f.key, { v: f.v, note, prev: f.prev }); refreshField(f.o.ofpId, f.key); renderDock();
 }
 function ensureVisible(id) {
-  const el = document.getElementById(id), d = document.getElementById('akdock'); if (!el || !d) return;
-  const r = el.getBoundingClientRect(), lim = innerHeight - d.offsetHeight - 12, top = 130;
+  let el = document.getElementById(id); const d = document.getElementById('akdock'); if (!el || !d) return;
+  // a phone: the keypad takes most of the screen – when the whole box does not fit above it, the box being typed must
+  const lim = innerHeight - d.offsetHeight - 12, top = innerWidth <= 640 ? 80 : 130;
+  const on = el.querySelector('.ak-slot.on'); if (on && el.getBoundingClientRect().height > lim - top) el = on;
+  const r = el.getBoundingClientRect();
   let dy = 0; if (r.bottom > lim) dy = r.bottom - lim; if (r.top - dy < top) dy = r.top - top;
   if (Math.abs(dy) > 2) window.scrollBy({ top: dy, behavior: 'smooth' });
 }
@@ -937,6 +967,7 @@ function renderAtc() {
   else { ctx.className = 'ak-ctx c5'; ctx.innerHTML = grid(ATC_TOK, null, 'at:') + keyBtn('abc:', 'ABC', 't s2', 'písmena: bod, text') + keyBtn('at: ', 'MEZERA', 't sm s2') + keyBtn('at:OWN NAV', 'OWN NAV', 't sm', 'resume own') }
   d.querySelector('#ak-dig').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(n => keyBtn('at:' + n, n)).join('') + keyBtn('at:.', '.') + keyBtn('at:0', '0') + keyBtn('at:/', '/');
   d.querySelector('#ak-act').innerHTML = keyBtn('bk', '⌫', 'bk', 'smazat') + keyBtn('add', 'Přidat ›', 't nx', 's časem UTC') + keyBtn('done', 'Hotovo', 't okk');
+  paintGroups(d, null);
   if (!ACT.abc) atcLight(d, cur);
   const was = d.hidden; d.hidden = false;
   requestAnimationFrame(() => { document.body.style.paddingBottom = (d.offsetHeight + 16) + 'px'; if (was || VIS !== id) { VIS = id; ensureVisible(id) } });
@@ -999,6 +1030,7 @@ function renderNum() {
   ctx.innerHTML = `<div class="ak-readout"><span class="sl">${esc(lab)}</span><span class="rv">${esc(el.value || '–')}</span></div>${big}`;
   d.querySelector('#ak-dig').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(n => keyBtn('n:' + n, n)).join('') + (el.dataset.dec ? keyBtn('n:.', '.', '', 'tečka', /\./.test(ACT.fresh ? '' : el.value)) : el.dataset.sign ? keyBtn('n:+', '+', '', 'plus') : '<span></span>') + keyBtn('n:0', '0') + (el.dataset.sign ? keyBtn('n:-', '−', '', 'minus') : '<span></span>');
   d.querySelector('#ak-act').innerHTML = keyBtn('bk', '⌫', 'bk', 'smazat') + keyBtn('next', 'Další ›', 't nx') + keyBtn('done', 'Hotovo', 't okk');
+  paintGroups(d, null);
   const was = d.hidden; d.hidden = false; const key = 'num' + ACT.of;
   requestAnimationFrame(() => { document.body.style.paddingBottom = (d.offsetHeight + 16) + 'px'; if (was || VIS !== key) { VIS = key; const r = el.getBoundingClientRect(), lim = innerHeight - d.offsetHeight - 12; if (r.bottom > lim || r.top < 130) window.scrollBy({ top: r.bottom > lim ? r.bottom - lim : r.top - 130, behavior: 'smooth' }) } });
 }

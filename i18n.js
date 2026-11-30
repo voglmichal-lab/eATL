@@ -9,7 +9,7 @@
   'use strict';
   const D=self.ETL_EN||{};
   const SKIP=new Set(['SCRIPT','STYLE','TEXTAREA','INPUT','CODE','PRE']);
-  const ATTRS=['placeholder','title','aria-label','alt'];
+  const ATTRS=['placeholder','title','aria-label','alt','data-l'];
   const LETTER=/[A-Za-zÀ-ž]/;
   let lang='cs';
   const exact=new Map();const buckets=new Map();const free=[];

@@ -73,3 +73,4 @@ Zip změny obsahuje jen změněné soubory ve správných složkách a popis `ZM
 | Z-066 | 0.7.28 | 2026-11-24 | OFP krok 1: u záložních letišť už není východ/západ slunce. |
 | Z-067 | 0.7.29 | 2026-11-24 | Security search: ruční čas (prázdné = teď), upozornění u dodatečného zápisu; přehled dne „Předletová prohlídka + security search“; čas security jde opravit v Opravě zápisu. |
 | Z-068 | 0.7.30 | 2026-11-28 | Stránka deníku: „Přidat let“ (s OFP / bez OFP); přihlášení „‹ Zpět“; Správa přeuspořádaná (rozcestník, tabulky přes celou šířku, telefon). |
+| Z-069 | 0.7.31 | 2026-11-30 | Telefon: kratší hlavička s menu pod jménem, deník jako karta letu místo tabulky do strany, sudá mřížka tlačítek, nic nepřetéká (360 px); „Přidat let“ s ikonou vlevo; klávesnice: barevné skupiny kláves s legendou, ztlumené klávesy mimo vyplňované pole, rozsvícená klávesa = rámeček a ✓, „Další ›“ ukazuje další pole. |
