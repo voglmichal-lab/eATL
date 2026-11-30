@@ -67,7 +67,7 @@ const v=id=>{const el=document.getElementById(id);return el?String(el.value||'')
 const chk=id=>{const el=document.getElementById(id);return !!(el&&el.checked)};
 function rid(p){let r='';try{r=crypto.randomUUID().replace(/-/g,'')}catch(e){r=Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)} return p+'-'+Date.now().toString(36)+'-'+r.slice(0,8)}
 function hm(min){if(min==null||isNaN(min))return '–';const neg=min<0;min=Math.abs(Math.round(min));const h=Math.floor(min/60);return (neg?'-':'')+h.toLocaleString('cs-CZ').replace(/\s/g,' ')+':'+pad(min%60)}
-function parseHM(s){const m=String(s||'').trim().match(/^(\d{1,2}):?(\d{2})$/);if(!m)return null;const h=+m[1],mi=+m[2];if(h>23||mi>59)return null;return h*60+mi}
+function parseHM(s){const m=String(s||'').trim().match(/^(\d{1,2})[:.,h ]?(\d{2})$/);if(!m)return null;const h=+m[1],mi=+m[2];if(h>23||mi>59)return null;return h*60+mi}
 function normHM(s){const t=parseHM(s);return t==null?s:pad(Math.floor(t/60))+':'+pad(t%60)}
 function parseDur(s){const m=String(s||'').replace(/[\s ]/g,'').match(/^(\d+):(\d{2})$/);if(!m||+m[2]>59)return null;return (+m[1])*60+(+m[2])}
 function dur(a,b){const x=parseHM(a),y=parseHM(b);if(x==null||y==null)return null;return (y-x+1440)%1440}
@@ -475,6 +475,7 @@ const ICON={
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>',
   alert:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3zM12 10v4M12 17h.01"/></svg>',
   stop:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>',
+  page:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg>',
   clip:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h4"/></svg>'
 };
 
@@ -2462,7 +2463,9 @@ function targetOpen(ac){const sel=UI.closeLeg&&S.legs[UI.closeLeg];if(sel&&sel.a
 function ageH(l){return (Date.now()-new Date(l.opened?l.opened.at:legAt(l)).getTime())/36e5}
 function unfinishedBlock(ac,withBtn){
   const ol=ac.openLegs||[];if(!ol.length)return '';
-  return `<div class="unfinished"><b>${ol.length===1?'Neukončený let':'Neukončené lety ('+ol.length+')'}</b>${ol.map(l=>{const h=ageH(l);return `<div class="item"><span><span class="mono"><b>${esc(l.from)} → ${esc(l.to)}</b></span> · zahájen ${fmtDate(l.date)} ${hmOfIso(l.opened.at)}Z · ${esc(l.opened.name)}${h>12?` · <b style="color:var(--warn)">otevřený ${Math.floor(h)} h</b>`:''}</span>${withBtn||ol.length>1?`<button type="button" class="btn sm primary" data-act="complete-leg" data-id="${esc(l.legId)}">Uzavřít let</button>`:''}</div>`}).join('')}</div>`;
+  // the flight's OFP one tap away (a flight started without OFP says so)
+  return `<div class="unfinished"><b>${ol.length===1?'Neukončený let':'Neukončené lety ('+ol.length+')'}</b>${ol.map(l=>{const h=ageH(l);const o=l.ofpId&&ofpOf(l.ofpId);
+    return `<div class="item"><span>${l.fno?`<b class="mono">${esc(l.fno)}</b> · `:''}<span class="mono"><b>${esc(l.from)} → ${esc(l.to)}</b></span> · zahájen ${fmtDate(l.date)} ${hmOfIso(l.opened.at)}Z · ${esc(l.opened.name)}${h>12?` · <b style="color:var(--warn)">otevřený ${Math.floor(h)} h</b>`:''}</span><span class="uf-btns">${o?`<button type="button" class="btn sm" data-act="ofp-open" data-id="${esc(o.ofpId)}">${ICON.page}OFP ${esc(o.flt||'')} ›</button>`:'<span class="muted uf-nofp">bez OFP</span>'}${withBtn||ol.length>1?`<button type="button" class="btn sm primary" data-act="complete-leg" data-id="${esc(l.legId)}">Uzavřít let</button>`:''}</span></div>`}).join('')}</div>`;
 }
 // time of the security search: empty = the moment of signing (a flight written afterwards gets its real time)
 function secTimeIn(d,o){
@@ -2522,7 +2525,7 @@ function cardClose(ac,next){
     ${pfSeg(l,d.pf,true)}
     ${d.cdateEdit?`<label class="fld"><span>Datum letu (dd/mm/rrrr) – změní se i datum security</span><input type="text" class="t-date" data-k="cdate" value="${esc(d.cdate||fmtDate(l.date))}" inputmode="numeric"></label>`:`<p class="muted" style="font-size:.9rem">Datum letu <b class="mono">${esc(d.cdate||fmtDate(l.date))}</b> · <button type="button" class="linkbtn" style="display:inline;min-height:0;padding:0" data-act="cdate-edit">opravit datum</button></p>`}
     ${d.divert?`<label class="fld"><span>Kde jste přistáli (ICAO)</span><input type="text" class="icao big-in" data-k="cto" value="${esc(d.cto||l.to)}" maxlength="4" autocapitalize="characters"></label>`:`<div class="links"><button type="button" class="linkbtn" data-act="divert">Přistáli jste jinde než v ${esc(l.to)}?</button></div>`}
-    <div><p class="label">Časy UTC – stačí napsat 4 číslice, kurzor skočí sám</p><div class="t4grid">${TIMES.map(([k,lb])=>`<label class="fld"><span>${lb}</span><input type="text" class="t4" id="c-${k}" data-k="${k}" value="${esc(d[k]||'')}" inputmode="numeric" maxlength="5" placeholder="––:––"></label>`).join('')}</div></div>
+    <div><p class="label">Časy UTC – stačí napsat 4 číslice, kurzor skočí sám</p><div class="t4grid">${TIMES.map(([k,lb])=>`<label class="fld"><span>${lb}</span><input type="text" class="t4${NPI()}" id="c-${k}" data-k="${k}" data-now="1" value="${esc(d[k]||'')}" inputmode="${NPM()}" maxlength="5" placeholder="––:––"></label>`).join('')}</div></div>
     <div class="row2"><div><p class="label">Přistání</p><div class="stepper"><button type="button" data-act="ldg" data-id="-1" aria-label="Méně přistání">−</button><input type="text" id="c-ldg" data-k="ldg" value="${esc(d.ldg||'1')}" inputmode="numeric" aria-label="Počet přistání"><button type="button" data-act="ldg" data-id="1" aria-label="Více přistání">+</button></div></div><div class="crew-calc" id="c-calc"></div></div>
     ${appField(d.app,d.appOther,true)}
     ${landFuelFields(l,'c-',k=>d[k],true)}
@@ -2704,7 +2707,7 @@ function openCloseFlight(legId){
     ${pfSeg(l,'',false)}
     <div class="fgrid">${F.date('f-cdate','Datum letu (UTC)',l.date)}${F.icao('f-to','Kam (přepište při odklonu)',l.to)}</div>
     <p class="muted" style="font-size:.88rem">Oprava data se promítne i do záznamu security search tohoto letu.</p>
-    <div><p class="label">Časy UTC – stačí napsat 4 číslice, kurzor skočí sám</p><div class="t4grid">${TIMES.map(([k,lb])=>`<label class="fld"><span>${lb}</span><input type="text" class="t4" id="s-${k}" inputmode="numeric" maxlength="5" placeholder="––:––"></label>`).join('')}</div></div>
+    <div><p class="label">Časy UTC – stačí napsat 4 číslice, kurzor skočí sám</p><div class="t4grid">${TIMES.map(([k,lb])=>`<label class="fld"><span>${lb}</span><input type="text" class="t4${NPI()}" id="s-${k}" data-now="1" inputmode="${NPM()}" maxlength="5" placeholder="––:––"></label>`).join('')}</div></div>
     <div class="row2"><div><p class="label">Přistání</p><div class="stepper"><button type="button" data-act="sldg" data-id="-1" aria-label="Méně přistání">−</button><input type="text" id="s-ldg" value="1" inputmode="numeric" aria-label="Počet přistání"><button type="button" data-act="sldg" data-id="1" aria-label="Více přistání">+</button></div></div><div class="crew-calc" id="s-calc"></div></div>
     ${appField('','',false)}
     ${landFuelFields(l,'s-',()=>'',false)}
@@ -2769,14 +2772,14 @@ function openSheet(title,html,opt){
   const first=el.querySelector('.sheet-body input:not([type=hidden]):not([readonly]),.sheet-body textarea,.sheet-body select');
   if(first&&opt.focus!==false&&matchMedia('(pointer:fine)').matches)first.focus();
 }
-function closeSheet(){hoStop();const el=$('#sheet');el.hidden=true;el.innerHTML='';document.body.classList.remove('noscroll');sheetSubmit=null;sheetLive=null;if(UI.noteEd){UI.noteEd=null;render()}}
+function closeSheet(){hoStop();const el=$('#sheet');el.hidden=true;el.innerHTML='';if(self.ETL_ATIS&&ETL_ATIS.closeNum)ETL_ATIS.closeNum();document.body.classList.remove('noscroll');sheetSubmit=null;sheetLive=null;if(UI.noteEd){UI.noteEd=null;render()}}
 function fail(msg){throw new Error(msg)}
 async function checkPin(){if(mode()==='crew'&&crewValid())return;const pin=v('f-pin');const u=me();if(!pin)fail('Pro podpis zadejte svůj PIN.');const h=await sha(u.id+':'+pin);if(h!==u.pinHash){const el=document.getElementById('f-pin');if(el){el.value='';el.classList.add('bad')}fail('Nesprávný PIN.')}}
 function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{el.hidden=true},3200)}
 
 const F={
   text:(id,label,val,extra)=>`<label class="fld ${extra&&extra.full?'full':''}"><span>${label}</span><input type="text" id="${id}" value="${esc(val==null?'':val)}" ${extra&&extra.attrs||''}></label>`,
-  time:(id,label,val)=>`<label class="fld"><span>${label}</span><input type="text" class="t-hm" id="${id}" value="${esc(val||'')}" inputmode="numeric" maxlength="5" placeholder="HH:MM"></label>`,
+  time:(id,label,val)=>`<label class="fld"><span>${label}</span><input type="text" class="t-hm t4${NPI()}" id="${id}" data-now="1" value="${esc(val||'')}" inputmode="${NPM()}" maxlength="5" placeholder="HH:MM"></label>`,
   icao:(id,label,val)=>`<label class="fld"><span>${label}</span><input type="text" class="icao" id="${id}" value="${esc(val||'')}" maxlength="4" autocapitalize="characters" placeholder="LKPR"></label>`,
   date:(id,label,val)=>`<label class="fld"><span>${label}</span><span class="inline"><input type="text" class="t-date" id="${id}" value="${esc(val?fmtDate(val):'')}" inputmode="numeric" placeholder="dd/mm/rrrr"><button type="button" class="btn sm" data-act="today" data-id="${id}">Dnes</button></span></label>`,
   sel:(id,label,opts,val)=>`<label class="fld"><span>${label}</span><select id="${id}">${opts.map(o=>`<option value="${esc(o[0])}" ${String(o[0])===String(val)?'selected':''}>${esc(o[1])}</option>`).join('')}</select></label>`,
@@ -3917,7 +3920,7 @@ document.addEventListener('input',e=>{
   if(t.classList.contains('t4')){
     const dg=t.value.replace(/\D/g,'').slice(0,4);
     if(dg.length===4){t.value=dg.slice(0,2)+':'+dg.slice(2);const ok=parseHM(t.value)!=null;t.classList.toggle('bad',!ok);
-      if(ok){const pre=t.id.slice(0,2);const order=['out','off','on','in'].map(k=>pre+k);const nx=document.getElementById(order[order.indexOf(t.id)+1]);if(t.dataset.k){UI.draft[t.dataset.k]=t.value;saveDraft();crewLive()}if(sheetLive&&t.closest('#sf'))sheetLive();if(!t.classList.contains('npad')){if(nx)nx.focus();else t.blur()}return}}
+      if(ok){const pre=t.id.slice(0,2);const order=['out','off','on','in'].map(k=>pre+k);const oi=order.indexOf(t.id);const nx=oi>=0?document.getElementById(order[oi+1]):null;if(t.dataset.k){UI.draft[t.dataset.k]=t.value;saveDraft();crewLive()}if(sheetLive&&t.closest('#sf'))sheetLive();if(nx)nx.focus();else if(!t.classList.contains('npad'))t.blur();return}}
     else t.classList.remove('bad');
   }
   // manual entry: departure fuel is typed in the same form – the live value counts, not the one known when the form opened

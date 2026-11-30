@@ -1,5 +1,5 @@
 /* build stamp – must match version.js; the app warns about a partial upload */
-:root{--etl-build:"0.7.32"}
+:root{--etl-build:"0.7.33"}
 /* publish skeleton equivalents (the demo ran inside a host page that provided these) */
 :root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -910,3 +910,11 @@ table.defrect td.dr-where{white-space:nowrap}
   table.defrect tr.open td:nth-child(3){background:none}
   table.defrect tr.open{box-shadow:inset 3px 0 0 var(--warn);padding-left:10px}
 }
+
+/* Z-071: unfinished flight – its OFP one tap away, next to Uzavřít let */
+.unfinished .uf-btns{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-left:auto}
+.unfinished .uf-btns .btn svg{width:16px;height:16px}
+.unfinished .uf-nofp{font-size:.86rem}
+@media (max-width:560px){.unfinished .uf-btns{margin-left:0;flex:1 1 100%}.unfinished .uf-btns .btn{flex:1 1 0;min-height:44px}.unfinished .uf-nofp{flex:1 1 auto}}
+/* Z-071: the eTechLog keypad also for time fields in forms (sheets) – above the sheet */
+.ak-dock.over-sheet{z-index:60}

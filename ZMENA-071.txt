@@ -1,0 +1,42 @@
+eTechLog – změna Z-071
+Verze: 0.7.33 (navazuje na Z-070 / 0.7.32)
+Datum: 2026-11-30
+
+Neukončený let (rámeček nad stránkou deníku)
+- Vedle „Uzavřít let“ je tlačítko „OFP SUA6L ›“ – otevře OFP tohoto letu (posádka i kancelář).
+- Před trasou je číslo letu (SUA6L · LIML → LKCH).
+- Let zahájený bez OFP má místo tlačítka poznámku „bez OFP“.
+- Telefon: obě tlačítka vedle sebe přes celou šířku rámečku.
+
+Časy ve formulářích – klávesnice eTechLogu s NOW
+- Všechna pole s časem ve formulářích (Začít let – čas security, prohlídka, zápis letu z papíru,
+  oprava zápisu, uzavření letu off-block / vzlet / přistání / on-block, plánovaný off-block) mají
+  místo systémové klávesnice klávesnici eTechLogu: číslice, NOW (= teď UTC), ⌫, Další ›, Hotovo.
+  Klávesnice je nad formulářem a pole se posune tak, aby bylo vidět.
+- Předvyplněný čas: první číslice ho nahradí. ⌫ na předvyplněném čase ho smaže celý.
+- Off-block → vzlet → přistání → on-block: po 4 číslicích klávesnice skočí na další čas sama,
+  takže se dají napsat všechny čtyři za sebou.
+- Další › u posledního času přejde na další pole (např. PIN) – tam už normální klávesnice.
+- Zavřením formuláře se zavře i klávesnice.
+- Čas napsaný s tečkou nebo čárkou („22.15“, „22,15“) se bere jako 22:15 – už nesvítí červeně.
+
+Návrat
+- Na 0.7.32: eatl-Z-070-v0.7.32.zip. (Jen rozhraní, žádné nové záznamy.)
+
+Nahrání
+- Všechny soubory ze zipu (kromě ZMENA-071.txt) do kořene repozitáře eatl. config.js se nemění.
+Soubory:
+  CHANGELOG.md
+  README.md
+  app.css
+  app.js
+  atis.js
+  fonts.css
+  ftl.js
+  i18n.js
+  index.html
+  lang-en.js
+  manifest.webmanifest
+  sw.js
+  vercel.json
+  version.js

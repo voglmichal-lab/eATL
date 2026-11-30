@@ -2460,6 +2460,7 @@ self.ETL_EN={
 "jako na OFP":"as on the OFP",
 "jako na OFP, např. {0}":"as on the OFP, e.g. {0}",
 "jako na OFP, např.":"as on the OFP, e.g.",
+"bez OFP":"without OFP",
 "CRS {0} ({1}) · {2} · TTAF {3} / {4} cyklů":"CRS {0} ({1}) · {2} · TTAF {3} / {4} cycles",
 "Na {0} probíhá jiný let {1} → {2} – nejdřív ho uzavřete.":"Another flight {1} → {2} is in progress on {0} – close it first.",
 "Plán: ramp EST {0} · used CALC {1} lbs":"Plan: ramp EST {0} · used CALC {1} lbs",

@@ -701,7 +701,7 @@ function dockEl() {
   }
   return d;
 }
-function hideDock() { const d = document.getElementById('akdock'); if (d && !d.hidden) { d.hidden = true; document.body.style.paddingBottom = '' } VIS = null }
+function hideDock() { const d = document.getElementById('akdock'); if (d && !d.hidden) { d.hidden = true; document.body.style.paddingBottom = ''; d.classList.remove('over-sheet'); document.querySelectorAll('#sheet .sheet-body').forEach(b => { b.style.paddingBottom = '' }) } VIS = null }
 const letters = (code, on) => Object.keys(PHON).map(x => keyBtn(code + x, x, 't' + (on === x ? ' on' : ''), PHON[x])).join('');
 function renderDock() {
   if (ACT && ACT.mode === 'atc') { renderAtc(); return }
@@ -977,16 +977,17 @@ function renderAtc() {
 // ---------- numbers only: performance fields (TO / LD weight, V-speeds, distances, flaps) ----------
 // The iPad has no keyboard with digits only; these fields (inputmode="none", class npad) get the eTechLog keypad instead.
 // The value goes into the field itself (input event), so saving and the limit check stay as for typing.
-// an OFP field is found by its OFP and data-of; a field of the crew form (security search time) by its data-k
-const numEl = p => { if (!p) return null; if (p.of) { const c = document.querySelector(`[data-ofp="${CSS.escape(p.ofp)}"]`); return c && c.querySelector(`input.npad[data-of="${CSS.escape(p.of)}"]`) } return p.k ? document.querySelector(`input.npad[data-k="${CSS.escape(p.k)}"]`) : null };
+// an OFP field is found by its OFP and data-of; a field of the crew form (security search time) by its data-k; any other (a form in a sheet) by its id
+const numEl = p => { if (!p) return null; if (p.of) { const c = document.querySelector(`[data-ofp="${CSS.escape(p.ofp)}"]`); return c && c.querySelector(`input.npad[data-of="${CSS.escape(p.of)}"]`) }
+  if (p.k) return document.querySelector(`input.npad[data-k="${CSS.escape(p.k)}"]`); const e = p.id ? document.getElementById(p.id) : null; return e && e.matches('input.npad') ? e : null };
 // leaving a number field: the app finishes the value (a time typed as minutes only gets its hour)
 function numLeave(p) { numMark(p, false); const el = numEl(p); if (el && API && API.commit) API.commit(el) }
 function numMark(p, on) { const el = numEl(p), f = el && el.closest('.fld'); if (f) f.classList.toggle('npad-on', on) }
 function openNum(el) {
-  if (el.readOnly || el.disabled) return; const c = el.closest('[data-ofp]'), of = el.dataset.of || null, k = of ? null : (el.dataset.k || null);
-  if (of ? !c : !k) return;
-  const p = ACT; if (p && p.mode === 'num' && (of ? p.of === of && p.ofp === c.dataset.ofp : p.k === k)) return;
-  ACT = { mode: 'num', ofp: of ? c.dataset.ofp : null, of, k, fresh: !!el.value }; HINT = null; leave(p); numMark(ACT, true); renderDock();
+  if (el.readOnly || el.disabled) return; const c = el.closest('[data-ofp]'), of = el.dataset.of || null, k = of ? null : (el.dataset.k || null), id = of || k ? null : (el.id || null);
+  if (of ? !c : !(k || id)) return;
+  const p = ACT; if (p && p.mode === 'num' && (of ? p.of === of && p.ofp === c.dataset.ofp : k ? p.k === k : p.id === id)) return;
+  ACT = { mode: 'num', ofp: of ? c.dataset.ofp : null, of, k, id, fresh: !!el.value }; HINT = null; leave(p); numMark(ACT, true); renderDock();
 }
 function numSet(el, v) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })) }
 function numPress(code) {
@@ -997,7 +998,7 @@ function numPress(code) {
     const nx = API && API.nextField ? API.nextField(el) : null;
     if (nx) { const p = ACT; ACT = null; numLeave(p); nx.focus(); if (nx.matches('input.npad')) openNum(nx); else hideDock() } else { close(); try { el.blur() } catch (e) { } } return;
   }
-  if (code === 'bk') { numSet(el, ACT.fresh ? '' : el.value.slice(0, -1)); ACT.fresh = false }
+  if (code === 'bk') { const a = ACT, fr = a.fresh; a.fresh = false; numSet(el, fr ? '' : el.value.slice(0, -1)) }
   else if (code === 'n:now') {
     // NOW = the current time in UTC; the event (off-block, take-off…) happens now, nothing else to type: the keypad closes
     numSet(el, utcNow()); ACT.fresh = false; close(); try { el.blur() } catch (e) { } return }
@@ -1009,7 +1010,7 @@ function numPress(code) {
     // + / − set the sign of the value (pressed before or after the digits)
     if (d === '+' || d === '-') { if (!el.dataset.sign) return; numSet(el, d + cur.replace(/^[+-]/, '')); ACT.fresh = false; renderNum(); return }
     if (el.classList.contains('t4') && cur.replace(/\D/g, '').length >= 4) return;   // a time has four digits at most
-    numSet(el, cur === '' && d === '.' ? '0.' : cur + d); ACT.fresh = false }
+    const a = ACT; a.fresh = false; numSet(el, cur === '' && d === '.' ? '0.' : cur + d) }
   renderNum();
 }
 const utcNow = () => { const d = new Date(); return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0') };
@@ -1017,10 +1018,11 @@ const utcNow = () => { const d = new Date(); return String(d.getUTCHours()).padS
 let NOW_T = null;
 function nowTick() { if (NOW_T) return; NOW_T = setInterval(() => { const k = document.querySelector('#akdock:not([hidden]) .now-key small'); if (k) { const t = utcNow() + ' UTC'; if (k.textContent !== t) k.textContent = t } }, 5000) }
 function renderNum() {
-  const el = numEl(ACT); const sheetOpen = !!document.querySelector('#sheet:not([hidden])');
+  // a field in a form sheet gets the keypad over the sheet; a page field under an open sheet does not
+  const el = numEl(ACT); const inSheet = !!(el && el.closest('#sheet')); const sheetOpen = !inSheet && !!document.querySelector('#sheet:not([hidden])');
   if (!el || el.readOnly || el.disabled || sheetOpen) { if (!el || el.readOnly || el.disabled) { const p = ACT; ACT = null; leave(p) } hideDock(); return }
   numMark(ACT, true);
-  const d = dockEl(), f = el.closest('.fld'), lab = f ? (f.querySelector('span') || f).childNodes[0].textContent.trim() : (el.getAttribute('aria-label') || ACT.of || ACT.k);
+  const d = dockEl(), f = el.closest('.fld'), lab = f ? (f.querySelector('span') || f).childNodes[0].textContent.trim() : (el.getAttribute('aria-label') || ACT.of || ACT.k || ACT.id);
   d.querySelector('#ak-title').textContent = lab;
   const mx = el.dataset.max ? +el.dataset.max : null, over = mx != null && el.value !== '' && +el.value > mx;
   const hint = d.querySelector('#ak-hint'); hint.classList.toggle('warn', over);
@@ -1034,8 +1036,14 @@ function renderNum() {
   d.querySelector('#ak-dig').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(n => keyBtn('n:' + n, n)).join('') + (el.dataset.dec ? keyBtn('n:.', '.', '', 'tečka', /\./.test(ACT.fresh ? '' : el.value)) : el.dataset.sign ? keyBtn('n:+', '+', '', 'plus') : '<span></span>') + keyBtn('n:0', '0') + (el.dataset.sign ? keyBtn('n:-', '−', '', 'minus') : '<span></span>');
   d.querySelector('#ak-act').innerHTML = keyBtn('bk', '⌫', 'bk', 'smazat') + keyBtn('next', 'Další ›', 't nx') + keyBtn('done', 'Hotovo', 't okk');
   paintGroups(d, null);
-  const was = d.hidden; d.hidden = false; const key = 'num' + (ACT.of || ACT.k);
-  requestAnimationFrame(() => { document.body.style.paddingBottom = (d.offsetHeight + 16) + 'px'; if (was || VIS !== key) { VIS = key; const r = el.getBoundingClientRect(), lim = innerHeight - d.offsetHeight - 12; if (r.bottom > lim || r.top < 130) window.scrollBy({ top: r.bottom > lim ? r.bottom - lim : r.top - 130, behavior: 'smooth' }) } });
+  const was = d.hidden; d.hidden = false; d.classList.toggle('over-sheet', inSheet); const key = 'num' + (ACT.of || ACT.k || ACT.id);
+  requestAnimationFrame(() => {
+    if (inSheet) {
+      // the sheet scrolls by itself: room under its fields for the keypad, the field moved above it
+      const sb = el.closest('.sheet-body'); if (sb) sb.style.paddingBottom = (d.offsetHeight + 16) + 'px';
+      if ((was || VIS !== key) && sb) { VIS = key; const r = el.getBoundingClientRect(), lim = innerHeight - d.offsetHeight - 12, top = sb.getBoundingClientRect().top + 8; if (r.bottom > lim || r.top < top) sb.scrollBy({ top: r.bottom > lim ? r.bottom - lim : r.top - top, behavior: 'smooth' }) }
+      return }
+    document.body.style.paddingBottom = (d.offsetHeight + 16) + 'px'; if (was || VIS !== key) { VIS = key; const r = el.getBoundingClientRect(), lim = innerHeight - d.offsetHeight - 12; if (r.bottom > lim || r.top < 130) window.scrollBy({ top: r.bottom > lim ? r.bottom - lim : r.top - 130, behavior: 'smooth' }) } });
 }
 
 // ---------- per-pilot settings (Můj účet) ----------
@@ -1103,6 +1111,8 @@ function after() { if (ACT) renderDock(); else hideDock() }
 
 return {
   bind, field, after, cfgEditor, cfgResult, lineOf, plan, FIELDS, openAtc, nbId, openNum,
+  // the sheet closes: a keypad for one of its fields goes too
+  closeNum: () => { if (ACT && ACT.mode === 'num' && !numEl(ACT)) close() },
   // for tests
   _: { DEF, PRESETS, presetCfg, sanitize, empty, slotsOf, fmtSlot, outSlot, atomsStr, apply, setSlot, firstEmpty, nextIdx, fmtRoute, okDigit, fmtTrend, fmtVia, atcType, atcBack, atcCommit, atcGuide, atcOrder, noteFreq, fmtFreq, get ACT() { return ACT }, set ACT(x) { ACT = x }, get HINT() { return HINT } }
 };
