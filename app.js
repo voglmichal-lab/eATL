@@ -736,13 +736,13 @@ function viewLog(ac,u){
     // defects on this flight: open / deferred by their number; a rectified one by its work order / release number (WO)
     for(const d of ac.defects.filter(x=>x.pageLeg===l.legId))flags.push(d.status==='closed'?`<span class="ann ok" title="${esc(d.no)}">CRS ${d.rect&&d.rect.wo?esc(/^WO/i.test(d.rect.wo)?d.rect.wo:'WO '+d.rect.wo):'✓'}</span>`:`<span class="ann ${d.status==='open'?'warn':'caution'}">${esc(d.no)} ${d.status==='open'?'otevřená':'odložená'}</span>`);
     const pic=S.users[l.pic],sic=S.users[l.sic];
-    const gap=l.gap?`<tr class="gaprow"><td colspan="16">Přerušený řetězec: předchozí let přistál v <b class="mono">${esc(l.gap)}</b>, tento odlétá z <b class="mono">${esc(l.from)}</b>. Chybí zápis, nebo jde o přelet mimo deník?</td></tr>`:'';
+    const gap=l.gap?`<tr class="gaprow"><td colspan="17">Přerušený řetězec: předchozí let přistál v <b class="mono">${esc(l.gap)}</b>, tento odlétá z <b class="mono">${esc(l.from)}</b>. Chybí zápis, nebo jde o přelet mimo deník?</td></tr>`:'';
     const op=l.state==='open'&&!l.void;
     return gap+`<tr class="${l.void?'void':''} ${S.out.has(l.ev)?'pending':''} ${op?'openrow':''}">
-      <td class="mono c-idx">${l.idx}</td><td class="mono c-from">${esc(l.from)}</td><td class="mono c-to">${esc(l.to)}</td>
+      <td class="mono c-idx">${l.idx}</td><td class="c-fno">${l.fno?`<b class="mono">${esc(l.fno)}</b>`:''}<span class="fno-kind">${l.fno?' · ':''}${esc(KIND[l.kind]||l.kind||'')}</span></td><td class="mono c-from">${esc(l.from)}</td><td class="mono c-to">${esc(l.to)}</td>
       <td class="mono c-t" data-l="Off-blk">${dash(l.out)}</td><td class="mono c-t" data-l="Vzlet">${dash(l.off)}</td><td class="mono c-t" data-l="Přist.">${dash(l.on)}</td><td class="mono c-t" data-l="On-blk">${dash(l.in)}</td>
       <td class="mono c-t" data-l="Let">${l.state==='open'?'–':hm(l.air)}</td><td class="mono c-t" data-l="Blok">${l.state==='open'?'–':hm(l.block)}</td><td class="mono c-t" data-l="Ldg">${l.state==='open'?'–':esc(l.ldg)}</td><td class="mono c-t" data-l="APP" style="white-space:nowrap">${l.state==='open'?'–':dash(l.app)}</td><td class="mono c-w" data-l="Palivo" style="font-size:.84rem;white-space:nowrap">${l.fuelBlk!=null&&l.fuelBlk!==''?`+${fmtN(l.fuelUp)} L<br>odl. ${fmtN(l.fuelBlk)}${l.fuelMin?` <span class="muted">(min ${fmtN(l.fuelMin)})</span>`:''}${l.fuelRem!=null&&l.fuelRem!==''?`<br>přist. ${fmtN(l.fuelRem)} · sp. ${fmtN(l.fuelBurn)}`:''}${parseOil(l.oil)?`<br>olej ${esc(l.oil)} l`:''}`:'–'}</td>
-      <td class="c-w" data-l="Druh">${esc(KIND[l.kind]||l.kind||'')}${l.fno?`<br><span class="mono muted">${esc(l.fno)}</span>`:''}</td>
+      <td class="c-w c-kind" data-l="Druh">${esc(KIND[l.kind]||l.kind||'')}</td>
       <td class="sig c-w" data-l="PIC / SIC">${esc(pic?pic.name:'–')}${l.pf&&l.pf===l.pic?' <span class="ann info" style="font-size:.62rem;padding:0 4px">PF</span>':''}<small>SIC ${sic?esc(sic.name):l.sicTxt?esc(l.sicTxt)+' <span class="ann caution" style="font-size:.6rem;padding:0 4px">ověřit</span>':'–'}${(l.pf&&l.sic&&l.pf===l.sic)||l.pf==='ext'?' · PF':''}</small></td>
       <td class="sig c-w" data-l="Podpis">${l.state==='open'?'<span class="ann info">Probíhá</span>':`${esc(l.signed.name)}<small>${fmtTs(l.signed.at)}</small>`}${l.sec?`<small>SEC ${esc(l.sec.time)}Z · ${esc(l.sec.byName||'')}</small>`:''}${flags.length?`<div class="flags">${flags.join('')}</div>`:''}</td>
       <td class="keep"><div class="keep-in">${op?`<button class="btn sm primary" data-act="complete-leg" data-id="${esc(l.legId)}">Uzavřít let</button>`:''}<button class="btn sm" data-act="leg-detail" data-id="${esc(l.legId)}">Detail</button>${crsOf(l).map(c=>`<span class="ann ok" title="${esc(c.name)} ${fmtTs(c.at)}">CRS ✓</span>`).join('')}${rectOf(l).map(d=>`<span class="ann ok" title="${esc(d.no)} · ${esc(d.rect.name)} ${fmtTs(d.rect.at)}">CRS ✓</span>`).join('')}</div></td></tr>`;
@@ -759,8 +759,8 @@ function viewLog(ac,u){
       <div class="kv"><span class="label">Datum (UTC)</span><b>${fmtDate(pg.date)}</b></div>
       <div class="pg"><span class="label">Stránka</span><b>${pg.no}</b>${pg.paperNo?'<span class="ann mute">přepis z papíru</span>':''}${pg.pending?'<span class="ann caution">čeká na sync</span>':''}</div>
     </header>
-    <div class="scroll-x"><table class="atl">
-      <thead><tr><th>#</th><th>Odkud</th><th>Kam</th><th>Off-blk</th><th>Vzlet</th><th>Přist.</th><th>On-blk</th><th>Let</th><th>Blok</th><th>Ldg</th><th>APP</th><th>Palivo</th><th>Druh</th><th>PIC / SIC</th><th>Podpis</th><th></th></tr></thead>
+    <div class="scroll-x atl-x"><table class="atl">
+      <thead><tr><th>#</th><th>Č. letu</th><th>Odkud</th><th>Kam</th><th>Off-blk</th><th>Vzlet</th><th>Přist.</th><th>On-blk</th><th>Let</th><th>Blok</th><th>Ldg</th><th>APP</th><th>Palivo</th><th>Druh</th><th>PIC / SIC</th><th>Podpis</th><th></th></tr></thead>
       <tbody>${rows}</tbody></table></div>
     <div class="totals">
       <div class="h"></div><div class="h">Drak – let</div><div class="h">Blok</div><div class="h">Cykly</div>
@@ -788,9 +788,9 @@ function defRectRow(d,pg){
   const defTxt=df?`<div class="${r?'muted':''}"><b>Odloženo dle MEL ${esc(df.melItem||'')} kat. ${esc(df.cat||'')}</b> – platí do ${fmtDate(df.due)}${df.procO||df.procM?` · ${df.procO?'(O)':''}${df.procM?' (M)':''} provedeno`:''}${df.rem?`<br>${esc(df.rem)}`:''}<br><small>${esc(df.name)} · ${fmtTs(df.at)}</small></div>`:'';
   const rectTxt=r?`<div><b>${esc(r.action)}</b><br><span class="mono">ATA ${esc(r.ata||'–')} · WO ${esc(r.wo||'–')}</span><br><small>CRS ${esc(r.name)} (${esc(r.licence||'–')}) · ${fmtTs(r.at)} · TTAF ${hm(r.acAir)} / ${esc(r.acCyc)} cyklů${rl?` · po letu ${rl.idx}`:d.rectRef?` · po letu str. ${esc(d.rectRef)}`:''}</small></div>`:'';
   const right=defTxt+rectTxt||`<span class="ann warn">Otevřená</span> <span class="muted">čeká na odstranění nebo odklad</span>`;
-  return `<tr class="${st}"><td class="mono" style="white-space:nowrap">${where}<br><span class="muted">${esc(d.no)}</span></td>
-    <td>${esc(d.text)}<br><small class="muted">${d.ata?'ATA '+esc(d.ata)+' · ':''}${esc(d.reported.name)} · ${fmtTs(d.reported.at)}</small></td>
-    <td><span class="ann ${st==='open'?'warn':st==='deferred'?'caution':'ok'}" style="margin-bottom:4px">${st==='open'?'Otevřená':st==='deferred'?'Odložená':'Odstraněná'}</span>${st==='open'?'<br><span class="muted">čeká na odstranění nebo odklad</span>':'<br>'+right}</td></tr>`;
+  return `<tr class="${st}"><td class="mono dr-where">${where}<br><span class="muted dr-no">${esc(d.no)}</span></td>
+    <td class="dr-def" data-l="Závada">${esc(d.text)}<br><small class="muted">${d.ata?'ATA '+esc(d.ata)+' · ':''}${esc(d.reported.name)} · ${fmtTs(d.reported.at)}</small></td>
+    <td class="dr-rect" data-l="Odstranění závady / odklad"><span class="ann ${st==='open'?'warn':st==='deferred'?'caution':'ok'}" style="margin-bottom:4px">${st==='open'?'Otevřená':st==='deferred'?'Odložená':'Odstraněná'}</span>${st==='open'?'<br><span class="muted">čeká na odstranění nebo odklad</span>':'<br>'+right}</td></tr>`;
 }
 
 /* --- defects view --- */
@@ -1018,29 +1018,29 @@ function openDevWipe(){
    OK-WND 10.–13. 11.: test only (random crew). OK-UFF 15.–17. 11.: history before the first electronic flight (crew codes → pilots). */
 const PAPER_WND=[
   {page:'800151',date:'2026-11-10',legs:[
-    {fno:'4J',from:'LSZH',to:'EGJJ',out:'05:20',off:'05:30',on:'06:45',in:'07:05',app:'ILS',pf:'pic',fuelMin:3315,fuelUp:2380,fuelBlk:6700,fuelRem:4600,fuelBurn:2100,oil:'0.2 / 0',sec:'05:10'},
-    {fno:'4L',from:'EGJJ',to:'LEZL',out:'08:35',off:'08:45',on:'10:45',in:'11:00',app:'ILS',pf:'sic',fuelMin:4415,fuelUp:200,fuelBlk:5000,fuelRem:2100,fuelBurn:2900,oil:'',sec:'07:35'}]},
+    {fno:'SUA4J',from:'LSZH',to:'EGJJ',out:'05:20',off:'05:30',on:'06:45',in:'07:05',app:'ILS',pf:'pic',fuelMin:3315,fuelUp:2380,fuelBlk:6700,fuelRem:4600,fuelBurn:2100,oil:'0.2 / 0',sec:'05:10'},
+    {fno:'SUA4L',from:'EGJJ',to:'LEZL',out:'08:35',off:'08:45',on:'10:45',in:'11:00',app:'ILS',pf:'sic',fuelMin:4415,fuelUp:200,fuelBlk:5000,fuelRem:2100,fuelBurn:2900,oil:'',sec:'07:35'}]},
   {page:'800152',date:'2026-11-11',legs:[
-    {fno:'4G',from:'LEZL',to:'LSGG',out:'05:45',off:'06:00',on:'08:05',in:'08:20',app:'ILS',pf:'pic',fuelMin:4891,fuelUp:2002,fuelBlk:5500,fuelRem:2500,fuelBurn:3000,oil:'',sec:'05:20'},
-    {fno:'4L',from:'LSGG',to:'LEZL',out:'14:55',off:'15:05',on:'17:25',in:'17:40',app:'ILS',pf:'sic',fuelMin:4949,fuelUp:2001,fuelBlk:6000,fuelRem:2700,fuelBurn:3300,oil:'',sec:'14:30'},
-    {fno:'4G',from:'LEZL',to:'LEMG',out:'18:00',off:'18:10',on:'18:35',in:'18:50',app:'ILS',pf:'pic',fuelMin:2630,fuelUp:303,fuelBlk:3200,fuelRem:2500,fuelBurn:700,oil:'',sec:'17:50'}]},
+    {fno:'SUA4G',from:'LEZL',to:'LSGG',out:'05:45',off:'06:00',on:'08:05',in:'08:20',app:'ILS',pf:'pic',fuelMin:4891,fuelUp:2002,fuelBlk:5500,fuelRem:2500,fuelBurn:3000,oil:'',sec:'05:20'},
+    {fno:'SUA4L',from:'LSGG',to:'LEZL',out:'14:55',off:'15:05',on:'17:25',in:'17:40',app:'ILS',pf:'sic',fuelMin:4949,fuelUp:2001,fuelBlk:6000,fuelRem:2700,fuelBurn:3300,oil:'',sec:'14:30'},
+    {fno:'SUA4G',from:'LEZL',to:'LEMG',out:'18:00',off:'18:10',on:'18:35',in:'18:50',app:'ILS',pf:'pic',fuelMin:2630,fuelUp:303,fuelBlk:3200,fuelRem:2500,fuelBurn:700,oil:'',sec:'17:50'}]},
   {page:'800153',date:'2026-11-12',legs:[
-    {fno:'4D',from:'LEMG',to:'EGPD',out:'13:15',off:'13:30',on:'16:35',in:'16:45',app:'ILS',pf:'sic',fuelMin:5786,fuelUp:2200,fuelBlk:6200,fuelRem:1800,fuelBurn:4400,oil:'',sec:'12:45'},
-    {fno:'4N',from:'EGPD',to:'EDLN',out:'17:20',off:'17:30',on:'18:40',in:'18:50',app:'RNAV',pf:'pic',fuelMin:3442,fuelUp:1200,fuelBlk:3800,fuelRem:2000,fuelBurn:1800,oil:'',sec:'17:00'}]},
+    {fno:'SUA4D',from:'LEMG',to:'EGPD',out:'13:15',off:'13:30',on:'16:35',in:'16:45',app:'ILS',pf:'sic',fuelMin:5786,fuelUp:2200,fuelBlk:6200,fuelRem:1800,fuelBurn:4400,oil:'',sec:'12:45'},
+    {fno:'SUA4N',from:'EGPD',to:'EDLN',out:'17:20',off:'17:30',on:'18:40',in:'18:50',app:'RNAV',pf:'pic',fuelMin:3442,fuelUp:1200,fuelBlk:3800,fuelRem:2000,fuelBurn:1800,oil:'',sec:'17:00'}]},
   {page:'800154',date:'2026-11-13',legs:[
-    {fno:'4L',from:'EDLN',to:'LIML',out:'13:40',off:'14:10',on:'15:15',in:'15:25',app:'ILS',pf:'sic',fuelMin:3197,fuelUp:901,fuelBlk:3500,fuelRem:1800,fuelBurn:1700,oil:'1 / 1',sec:'13:15'}]}];
+    {fno:'SUA4L',from:'EDLN',to:'LIML',out:'13:40',off:'14:10',on:'15:15',in:'15:25',app:'ILS',pf:'sic',fuelMin:3197,fuelUp:901,fuelBlk:3500,fuelRem:1800,fuelBurn:1700,oil:'1 / 1',sec:'13:15'}]}];
 // OK-UFF pages 600227–600229; rep = report (duty on) from the page, first flight of the day
 const PAPER_UFF=[
   {page:'600227',date:'2026-11-15',pic:'PENA',sic:'JOPA',legs:[
-    {fno:'6S',from:'LIEO',to:'ESMS',out:'11:35',off:'11:40',on:'13:50',in:'14:05',app:'ILS',pf:'sic',fuelMin:4571,fuelUp:1550,fuelBlk:5300,fuelRem:1900,fuelBurn:3400,oil:'',sec:'11:00',rep:'10:30'},
-    {fno:'6C',from:'ESMS',to:'EGLC',out:'15:10',off:'15:15',on:'16:45',in:'17:00',app:'ILS',pf:'pic',fuelMin:3694,fuelUp:1450,fuelBlk:4500,fuelRem:2100,fuelBurn:2400,oil:'',sec:'14:10'}]},
+    {fno:'SUA6S',from:'LIEO',to:'ESMS',out:'11:35',off:'11:40',on:'13:50',in:'14:05',app:'ILS',pf:'sic',fuelMin:4571,fuelUp:1550,fuelBlk:5300,fuelRem:1900,fuelBurn:3400,oil:'',sec:'11:00',rep:'10:30'},
+    {fno:'SUA6C',from:'ESMS',to:'EGLC',out:'15:10',off:'15:15',on:'16:45',in:'17:00',app:'ILS',pf:'pic',fuelMin:3694,fuelUp:1450,fuelBlk:4500,fuelRem:2100,fuelBurn:2400,oil:'',sec:'14:10'}]},
   {page:'600228',date:'2026-11-16',pic:'PENA',sic:'JOPA',legs:[
-    {fno:'6R',from:'EGLC',to:'EBBR',out:'13:40',off:'13:50',on:'14:20',in:'14:40',app:'ILS',pf:'sic',fuelMin:2577,fuelUp:900,fuelBlk:3500,fuelRem:2300,fuelBurn:1200,oil:'',sec:'12:45',rep:'12:45'},
-    {fno:'6C',from:'EBBR',to:'EGLC',out:'16:15',off:'16:20',on:'16:55',in:'17:00',app:'ILS',pf:'pic',fuelMin:3148,fuelUp:1000,fuelBlk:4000,fuelRem:2900,fuelBurn:1100,oil:'',sec:'15:00'}]},
+    {fno:'SUA6R',from:'EGLC',to:'EBBR',out:'13:40',off:'13:50',on:'14:20',in:'14:40',app:'ILS',pf:'sic',fuelMin:2577,fuelUp:900,fuelBlk:3500,fuelRem:2300,fuelBurn:1200,oil:'',sec:'12:45',rep:'12:45'},
+    {fno:'SUA6C',from:'EBBR',to:'EGLC',out:'16:15',off:'16:20',on:'16:55',in:'17:00',app:'ILS',pf:'pic',fuelMin:3148,fuelUp:1000,fuelBlk:4000,fuelRem:2900,fuelBurn:1100,oil:'',sec:'15:00'}]},
   {page:'600229',date:'2026-11-17',pic:'PENA',sic:'JOPA',legs:[
-    {fno:'6L',from:'EGLC',to:'LIML',out:'09:10',off:'09:30',on:'11:00',in:'11:05',app:'ILS',pf:'sic',fuelMin:3865,fuelUp:1000,fuelBlk:4500,fuelRem:2300,fuelBurn:2200,oil:'',sec:'07:30',rep:'07:00'},
-    {fno:'6A',from:'LIML',to:'LIRA',out:'11:45',off:'12:00',on:'12:40',in:'12:50',app:'ILS',pf:'pic',fuelMin:2997,fuelUp:1000,fuelBlk:4000,fuelRem:2700,fuelBurn:1300,oil:'',sec:'11:15'},
-    {fno:'6R',from:'LIRA',to:'LKPR',out:'17:50',off:'18:00',on:'19:30',in:'19:35',app:'ILS',pf:'sic',fuelMin:3981,fuelUp:1401,fuelBlk:5000,fuelRem:2800,fuelBurn:2200,oil:'',sec:'14:00'}]}];
+    {fno:'SUA6L',from:'EGLC',to:'LIML',out:'09:10',off:'09:30',on:'11:00',in:'11:05',app:'ILS',pf:'sic',fuelMin:3865,fuelUp:1000,fuelBlk:4500,fuelRem:2300,fuelBurn:2200,oil:'',sec:'07:30',rep:'07:00'},
+    {fno:'SUA6A',from:'LIML',to:'LIRA',out:'11:45',off:'12:00',on:'12:40',in:'12:50',app:'ILS',pf:'pic',fuelMin:2997,fuelUp:1000,fuelBlk:4000,fuelRem:2700,fuelBurn:1300,oil:'',sec:'11:15'},
+    {fno:'SUA6R',from:'LIRA',to:'LKPR',out:'17:50',off:'18:00',on:'19:30',in:'19:35',app:'ILS',pf:'sic',fuelMin:3981,fuelUp:1401,fuelBlk:5000,fuelRem:2800,fuelBurn:2200,oil:'',sec:'14:00'}]}];
 const PAPER_SETS={
   wnd:{reg:'OK-WND',span:'10.–13. 11.',from:'2026-11-10',to:'2026-11-13',pages:PAPER_WND,open:{air:3166*60+15,cyc:2043,date:'2026-11-10',lastPaper:'800150'},test:true},
   uff:{reg:'OK-UFF',span:'15.–17. 11.',from:'2026-11-15',to:'2026-11-17',pages:PAPER_UFF,open:{air:4560*60+45,cyc:3401,date:'2026-11-15',lastPaper:'600226'}}};
@@ -2493,7 +2493,7 @@ function cardStart(ac,from,next){
     <div class="fgrid">
       ${(!from||d.fromEdit)?`<label class="fld"><span>Odkud</span><input type="text" class="icao big-in" data-k="from" value="${esc(d.from||from)}" maxlength="4" autocapitalize="characters" placeholder="LKPR"></label>`:`<div class="fld"><span>Odkud</span><div class="big-static mono">${esc(from)} <button type="button" class="linkbtn" data-act="from-edit">změnit</button></div></div>`}
       <label class="fld"><span>Kam</span><input type="text" class="icao big-in" id="c-to" data-k="to" value="${esc(d.to||'')}" maxlength="4" autocapitalize="characters" placeholder="____"></label>
-      <label class="fld"><span>Číslo letu</span><input type="text" class="big-in" data-k="fno" data-caps="1" value="${esc(d.fno||'')}" autocapitalize="characters" placeholder="nepovinné"></label>
+      <label class="fld"><span>Číslo letu</span><input type="text" class="big-in" data-k="fno" data-caps="1" value="${esc(d.fno||'')}" autocapitalize="characters" placeholder="${fnoPh(true)}"></label>
     </div>
     ${rec.length?`<div class="airchips">${rec.map(a=>`<button type="button" class="chip" data-act="pick-to" data-id="${esc(a)}">${esc(a)}</button>`).join('')}</div>`:''}
     ${d.ofpId&&ofpOf(d.ofpId)?(()=>{const c=ofpCrew(ofpOf(d.ofpId));return `<p class="muted" style="margin:0">Posádka z OFP: <b>PIC ${esc(c.picN||'– nevybrán')}</b> · SIC ${esc(c.sicN||'–')}${c.caN?' · CA '+esc(c.caN):''}</p>`})():(()=>{const g=crewGuess(ac);const pc=d.pic||g.pic,sc=d.sic||g.sic||'-';return `<div class="fgrid">
@@ -2575,7 +2575,7 @@ function crewStart(){
     else{const g=crewGuess(ac);cp=d.pic||g.pic;cs=(d.sic||g.sic||'-')==='-'?'':(d.sic||g.sic);if(!cp)fail('Vyberte kapitána (PIC).')}
     if(cs&&cs===cp)fail('PIC a SIC musí být různí.');crewBusyFail(ac.acId,[cp,cs]);
     const fromOfp=d.ofpId&&UI.crewView==='ofp'?d.ofpId:null;const secT=secTimeOf(d);
-    emit([['leg.open',{legId,acId:ac.acId,date,kind:'CAT',fno:String(d.fno||'').toUpperCase(),from,to,std:'',pic:cp,sic:cs||'',sicTxt:cst,ofpId:d.ofpId||null,fuelUp:fuel.fuelUp,fuelBlk:fuel.fuelBlk,fuelMin:fuel.fuelMin,sec:{time:secT,place:from,result:d.secRes,notes:d.secRes==='FOUND'?String(d.secNote).trim():d.secRes==='NA'?'Letadlo pod dohledem posádky':'',byName:S.users[who].name}}]]);
+    emit([['leg.open',{legId,acId:ac.acId,date,kind:'CAT',fno:fnoNorm(d.fno),from,to,std:'',pic:cp,sic:cs||'',sicTxt:cst,ofpId:d.ofpId||null,fuelUp:fuel.fuelUp,fuelBlk:fuel.fuelBlk,fuelMin:fuel.fuelMin,sec:{time:secT,place:from,result:d.secRes,notes:d.secRes==='FOUND'?String(d.secNote).trim():d.secRes==='NA'?'Letadlo pod dohledem posádky':'',byName:S.users[who].name}}]]);
     if(!hasPreToday(ac)&&d.pre!==false)emit([['daily.sign',{acId:ac.acId,date,kind:'PRE',time:secT,legId,tyres:'',oil:'',brakes:false,notes:''}]],who);
     UI.draft={who:d.who};UI.noOfp=false;if(fromOfp){UI.ofpId=fromOfp}saveDraft();render();if(fromOfp){setTimeout(()=>{const t=document.getElementById('ofps-perf');if(t)t.scrollIntoView({block:'start',behavior:'smooth'})},40)}else window.scrollTo({top:0,behavior:'smooth'});
     toast(online()?`Let ${from} → ${to} zahájen – firma vidí security`:`Let ${from} → ${to} zahájen – odešle se, až bude signál`);
@@ -2667,7 +2667,7 @@ function openStartFlight(ofpId){
   const u=me();const ac=S.ac[UI.acId];if(ac.openLeg){openCloseFlight();return}
   const from=O?O.dep:(ac.lastLeg?ac.lastLeg.to:'');const rec=recentAirports(ac,from);
   const html=`<div class="warns" id="sfwarn"></div>
-    <div class="fgrid">${O?`<input type="hidden" id="f-ofpid" value="${esc(O.ofpId)}"><div class="warnline info full" style="grid-column:1/-1">Podle OFP <b class="mono">${esc(O.flt)}</b> · MREQ ${fmtN(O.fuel.rampMreq)} lbs · plán na odlet ${fmtN(O.fuel.rampEst)} lbs</div>`:''}${F.date('f-date','Datum (UTC)',O?O.date:todayISO())}${F.text('f-fno','Číslo letu',O?O.flt:'',{attrs:'autocapitalize="characters" placeholder="nepovinné"'})}${F.icao('f-from','Odkud',from)}${F.icao('f-to','Kam',O?O.des:'')}</div>
+    <div class="fgrid">${O?`<input type="hidden" id="f-ofpid" value="${esc(O.ofpId)}"><div class="warnline info full" style="grid-column:1/-1">Podle OFP <b class="mono">${esc(O.flt)}</b> · MREQ ${fmtN(O.fuel.rampMreq)} lbs · plán na odlet ${fmtN(O.fuel.rampEst)} lbs</div>`:''}${F.date('f-date','Datum (UTC)',O?O.date:todayISO())}${F.text('f-fno','Číslo letu',O?O.flt:'',{attrs:`autocapitalize="characters" placeholder="${fnoPh(true)}"`})}${F.icao('f-from','Odkud',from)}${F.icao('f-to','Kam',O?O.des:'')}</div>
     ${rec.length?`<div class="airchips">${rec.map(a=>`<button type="button" class="chip" data-act="sheet-to" data-id="${esc(a)}">${esc(a)}</button>`).join('')}</div>`:''}
     <div class="fgrid">${F.sel('f-pic','PIC',crewOpts(false),has(u,'crew')?u.id:'')}${F.sel('f-sic','SIC',crewOpts(true),'')}</div>
     ${fuelFields(k=>k==='fuelMin'&&O?O.fuel.rampMreq:'',false)}
@@ -2693,7 +2693,7 @@ function openStartFlight(ofpId){
     if(r.value==='FOUND'&&v('f-secnotes').length<3)fail('Popište, co jste našli a komu jste to nahlásili.');
     const fuel=readFuel(k=>({fuelUp:v('f-fuelup'),fuelBlk:v('f-fuelblk'),fuelMin:v('f-fuelmin')})[k]);
     await checkPin();
-    const items=[['leg.open',{legId:rid('leg'),acId:ac.acId,ofpId:v('f-ofpid')||null,date,kind:'CAT',fno:v('f-fno').toUpperCase(),from:f,to:t,std:'',pic:v('f-pic'),sic:v('f-sic'),fuelUp:fuel.fuelUp,fuelBlk:fuel.fuelBlk,fuelMin:fuel.fuelMin,sec:{time:normHM(st),place:f,result:r.value,notes:r.value==='FOUND'?v('f-secnotes'):r.value==='NA'?'Letadlo pod dohledem posádky':'',byName:me().name}}]];
+    const items=[['leg.open',{legId:rid('leg'),acId:ac.acId,ofpId:v('f-ofpid')||null,date,kind:'CAT',fno:fnoNorm(v('f-fno')),from:f,to:t,std:'',pic:v('f-pic'),sic:v('f-sic'),fuelUp:fuel.fuelUp,fuelBlk:fuel.fuelBlk,fuelMin:fuel.fuelMin,sec:{time:normHM(st),place:f,result:r.value,notes:r.value==='FOUND'?v('f-secnotes'):r.value==='NA'?'Letadlo pod dohledem posádky':'',byName:me().name}}]];
     if(chk('f-pre'))items.push(['daily.sign',{acId:ac.acId,date,kind:'PRE',time:normHM(st),legId:items[0][1].legId,tyres:'',oil:'',brakes:false,notes:''}]);
     UI.page=null;UI.tab='log';emit(items);closeSheet();toast(online()?`Let ${f} → ${t} zahájen – firma vidí security`:'Uloženo – odešle se, až bude signál');
   }});
@@ -2809,7 +2809,7 @@ function legFields(l,ac){
     <div class="fgrid fg3">
     ${F.date('f-date','Datum (UTC)',l.date)}
     ${F.sel('f-kind','Druh letu',Object.entries(KIND),l.kind||'CAT')}
-    ${F.text('f-fno','Číslo letu / volací znak',l.fno,{attrs:'autocapitalize="characters" data-caps="1"'})}
+    ${F.text('f-fno','Číslo letu / volací znak',l.fno,{attrs:`autocapitalize="characters" data-caps="1" placeholder="${fnoPh()}"`})}
     </div>
     <div class="fgrid fg-route">
     ${F.icao('f-from','Odkud',l.from)}<span class="fg-arrow" aria-hidden="true">→</span>${F.icao('f-to','Kam',l.to)}
@@ -2837,6 +2837,11 @@ function legFuel(amend){
   if(document.getElementById('f-frem')&&(v('f-frem')||v('f-fburn')))Object.assign(out,readLandFuel(k=>({fuelRem:v('f-frem'),fuelBurn:v('f-fburn')})[k],{fuelBlk:out.fuelBlk!=null?out.fuelBlk:null}));
   return out;
 }
+// the flight number as printed on the OFP (SUA6L; a registration such as OKWND stays as typed). Crews write only "6R" on paper:
+// digits with a letter get the operator's ICAO designator – the one most used on the uploaded OFPs and flights
+function opDesig(){const n={};const add=x=>{const m=/^([A-Z]{3})\d/.exec(String(x||''));if(m)n[m[1]]=(n[m[1]]||0)+1};Object.values(S.ofps||{}).forEach(o=>{if(!o.void)add(o.flt)});Object.values(S.legs||{}).forEach(l=>{if(!l.void)add(l.fno)});let best='',c=0;for(const k in n)if(n[k]>c){best=k;c=n[k]}return best}
+function fnoNorm(v){const x=String(v||'').trim().toUpperCase().replace(/\s+/g,'');if(/^\d[A-Z0-9]{0,3}$/.test(x)){const d=opDesig();if(d)return d+x}return x}
+const fnoPh=opt=>{const d=opDesig();return (d?`jako na OFP, např. ${d}6L`:'jako na OFP')+(opt?' – nepovinné':'')};
 function readLeg(amend){
   const date=parseDate(v('f-date'));if(!date)fail('Datum musí být ve tvaru dd/mm/rrrr.');
   if(date>addDays(todayISO(),1))fail('Datum letu je v budoucnosti.');
@@ -2850,7 +2855,8 @@ function readLeg(amend){
   const ldg=parseInt(v('f-ldg'),10);if(!(ldg>=1&&ldg<=50))fail('Počet přistání musí být alespoň 1.');
   const app=readApp(k=>({app:v('f-app'),appOther:v('f-appother')})[k]);
   if(!v('f-pic'))fail('Vyberte PIC.');
-  return {date,kind:v('f-kind'),fno:v('f-fno').toUpperCase(),from,to,out:t.out,off:t.off,on:t.on,in:t.in,ldg,app,pic:v('f-pic'),sic:v('f-sic'),pf:v('f-pf')==='sic'&&v('f-sic')?v('f-sic'):v('f-pic'),...legFuel(amend),oil:oilJoin(v('f-oill'),v('f-oilr')),rem:v('f-rem')};
+  const fe=document.getElementById('f-fno'),fnoIn=v('f-fno');
+  return {date,kind:v('f-kind'),fno:amend&&fe&&fnoIn===fe.defaultValue?fnoIn.toUpperCase():fnoNorm(fnoIn),from,to,out:t.out,off:t.off,on:t.on,in:t.in,ldg,app,pic:v('f-pic'),sic:v('f-sic'),pf:v('f-pf')==='sic'&&v('f-sic')?v('f-sic'):v('f-pic'),...legFuel(amend),oil:oilJoin(v('f-oill'),v('f-oilr')),rem:v('f-rem')};
 }
 function legLive(ac,editingId){
   return ()=>{
@@ -2914,7 +2920,7 @@ function openPredep(){
   <fieldset><legend class="label">Let</legend><div class="fgrid">
     ${F.date('f-date','Datum (UTC)',todayISO())}
     ${F.sel('f-kind','Druh letu',Object.entries(KIND),'CAT')}
-    ${F.text('f-fno','Číslo letu / volací znak','',{attrs:'autocapitalize="characters" data-caps="1"'})}
+    ${F.text('f-fno','Číslo letu / volací znak','',{attrs:`autocapitalize="characters" data-caps="1" placeholder="${fnoPh()}"`})}
     ${F.icao('f-from','Odkud',ac.lastLeg?ac.lastLeg.to:'')}${F.icao('f-to','Kam (plán)','')}
     ${F.time('f-std','Plánovaný off-block (UTC)','')}
     ${F.sel('f-pic','PIC',crewOpts(false),has(u,'crew')?u.id:'')}${F.sel('f-sic','SIC',crewOpts(true),'')}
@@ -2948,7 +2954,7 @@ function openPredep(){
     if(!chk('f-secok'))fail('Potvrďte provedení bezpečnostní prohlídky.');
     await checkPin();
     const legId=rid('leg');
-    const items=[['leg.open',{legId,acId:ac.acId,date,kind:v('f-kind'),fno:v('f-fno').toUpperCase(),from,to,std:v('f-std')?normHM(v('f-std')):'',pic:v('f-pic'),sic:v('f-sic'),fuelUp:v('f-fuelup'),fuelBlk:v('f-fuelblk'),sec:{time:normHM(st),place:v('f-secplace'),result:res,notes:v('f-secnotes'),byName:u.name}}]];
+    const items=[['leg.open',{legId,acId:ac.acId,date,kind:v('f-kind'),fno:fnoNorm(v('f-fno')),from,to,std:v('f-std')?normHM(v('f-std')):'',pic:v('f-pic'),sic:v('f-sic'),fuelUp:v('f-fuelup'),fuelBlk:v('f-fuelblk'),sec:{time:normHM(st),place:v('f-secplace'),result:res,notes:v('f-secnotes'),byName:u.name}}]];
     if(chk('f-pre'))items.push(['daily.sign',{acId:ac.acId,date,kind:'PRE',time:normHM(st),legId,tyres:'',oil:'',brakes:false,notes:'Podepsáno s předletovým zápisem'}]);
     const online=!!db&&!SIMOFF&&navigator.onLine!==false;
     UI.page=null;UI.tab='log';emit(items);closeSheet();
@@ -2992,12 +2998,12 @@ function openLegDetail(id){
   else if(!l.void&&!isOpen)btns.push(`<span class="muted" style="font-size:.9rem">Opravit tento let může jen jeho PIC${pic?' ('+esc(pic.name)+')':''} nebo CAMO.</span>`);
   const html=`<dl class="kvgrid">
     <dt>Stav</dt><dd>${l.void?'<span class="ann mute">zneplatněno</span>':isOpen?'<span class="ann info">Let zahájen</span>':'<span class="ann ok">Podepsáno</span>'} ${S.out.has(l.ev)?'<span class="ann caution">neodesláno</span>':'<span class="ann ok">na serveru</span>'}</dd>
-    <dt>Stránka / let</dt><dd class="mono">${l.page} / ${l.idx}</dd><dt>Trasa</dt><dd class="mono">${esc(l.from)} → ${esc(l.to)}</dd>
+    <dt>Stránka / let</dt><dd class="mono">${l.page} / ${l.idx}</dd><dt>Číslo letu</dt><dd class="mono"><b>${dash(l.fno)}</b></dd><dt>Trasa</dt><dd class="mono">${esc(l.from)} → ${esc(l.to)}</dd>
     <dt>Bezpečnostní prohlídka</dt><dd>${secTxt}</dd>
     ${isOpen?`<dt>Plán off-block</dt><dd class="mono">${dash(l.std)}</dd>`:`<dt>Časy UTC</dt><dd class="mono">${esc(l.out)} · ${esc(l.off)} · ${esc(l.on)} · ${esc(l.in)}</dd>
     ${l.rep?`<dt>Začátek služby</dt><dd class="mono">${esc(l.rep)}Z${l.paper?' <span class="muted">(z papíru)</span>':''}</dd>`:''}<dt>Let / blok</dt><dd class="mono">${hm(l.air)} / ${hm(l.block)}</dd><dt>Přistání</dt><dd class="mono">${esc(l.ldg)}${l.app?' · '+esc(l.app):''}</dd>
     <dt>TTAF po letu</dt><dd class="mono">${hm(l.ttaf)} · ${l.tcyc} cyklů</dd>`}
-    <dt>PIC / SIC</dt><dd>${esc(pic?pic.name:'–')} / ${esc(sic?sic.name:l.sicTxt?l.sicTxt+' (ověřit CAMO)':'–')}</dd>${l.pf?`<dt>PF / PM</dt><dd>PF ${esc((S.users[l.pf]||{}).name||'')} · PM ${esc((S.users[l.pf===l.pic?l.sic:l.pic]||{}).name||'–')}</dd>`:''}<dt>Druh</dt><dd>${esc(KIND[l.kind]||'')} ${esc(l.fno||'')}</dd>
+    <dt>PIC / SIC</dt><dd>${esc(pic?pic.name:'–')} / ${esc(sic?sic.name:l.sicTxt?l.sicTxt+' (ověřit CAMO)':'–')}</dd>${l.pf?`<dt>PF / PM</dt><dd>PF ${esc((S.users[l.pf]||{}).name||'')} · PM ${esc((S.users[l.pf===l.pic?l.sic:l.pic]||{}).name||'–')}</dd>`:''}<dt>Druh</dt><dd>${esc(KIND[l.kind]||'')}</dd>
     <dt>Palivo</dt><dd>natankováno ${fmtN(l.fuelUp)} L · na odlet ${fmtN(l.fuelBlk)} lbs · min. required ${fmtN(l.fuelMin)} lbs${isOpen?'':` · po přistání ${fmtN(l.fuelRem)} lbs · spáleno ${fmtN(l.fuelBurn)} lbs`}</dd>
     ${isOpen?(()=>{const pd=oilPending(l.acId,oilCut(l));return pd?`<dt>Olej</dt><dd>doplněno na zemi L ${pd.l} / P ${pd.r} l <span class="muted">(${pd.who}) – zapíše se při uzavření</span></dd>`:''})():`<dt>Olej doplněn</dt><dd>${parseOil(l.oil)?esc(l.oil)+' l (L / P)':dash(l.oil)}${(l.oilSvc||[]).map(id=>S.oilAdds[id]).filter(Boolean).map(x=>`<br><span class="muted">z toho na zemi: ${esc(x.who.name)} ${fmtDate(x.date)} ${esc(x.time)}Z · L ${x.l} / P ${x.r} l${x.note?' – '+esc(x.note):''}</span>`).join('')}</dd>`}
     ${l.rem?`<dt>Poznámka</dt><dd>${esc(l.rem)}</dd>`:''}
@@ -3911,7 +3917,7 @@ document.addEventListener('input',e=>{
   if(t.classList.contains('t4')){
     const dg=t.value.replace(/\D/g,'').slice(0,4);
     if(dg.length===4){t.value=dg.slice(0,2)+':'+dg.slice(2);const ok=parseHM(t.value)!=null;t.classList.toggle('bad',!ok);
-      if(ok){const pre=t.id.slice(0,2);const order=['out','off','on','in'].map(k=>pre+k);const nx=document.getElementById(order[order.indexOf(t.id)+1]);if(t.dataset.k){UI.draft[t.dataset.k]=t.value;saveDraft();crewLive()}if(sheetLive&&t.closest('#sf'))sheetLive();if(nx)nx.focus();else t.blur();return}}
+      if(ok){const pre=t.id.slice(0,2);const order=['out','off','on','in'].map(k=>pre+k);const nx=document.getElementById(order[order.indexOf(t.id)+1]);if(t.dataset.k){UI.draft[t.dataset.k]=t.value;saveDraft();crewLive()}if(sheetLive&&t.closest('#sf'))sheetLive();if(!t.classList.contains('npad')){if(nx)nx.focus();else t.blur()}return}}
     else t.classList.remove('bad');
   }
   // manual entry: departure fuel is typed in the same form – the live value counts, not the one known when the form opened

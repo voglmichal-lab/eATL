@@ -758,7 +758,8 @@ function renderDock() {
   d.querySelector('#ak-act').innerHTML = keyBtn('bk', '⌫', 'bk', 'smazat') + keyBtn('next', 'Další ›', 't nx', nj >= 0 ? f.L[nj].l : 'zavřít') + keyBtn('done', 'Hotovo', 't okk');
   paintGroups(d, (REL[f.type] || {})[k]);
   const was = d.hidden; d.hidden = false;
-  requestAnimationFrame(() => { document.body.style.paddingBottom = (d.offsetHeight + 16) + 'px'; if (was || VIS !== f.key + f.o.ofpId + '|' + ACT.s) { VIS = f.key + f.o.ofpId + '|' + ACT.s; ensureVisible(domId(f.o, f.key)) } });
+  const vk = f.key + f.o.ofpId + '|' + ACT.s;   // taken now: the keypad may be closed before the frame
+  requestAnimationFrame(() => { document.body.style.paddingBottom = (d.offsetHeight + 16) + 'px'; if (was || VIS !== vk) { VIS = vk; ensureVisible(domId(f.o, f.key)) } });
 }
 // the note on the eTechLog keypad: letters, digits and a space (TWY _ CLSD puts the cursor where the taxiway goes)
 // the frequency being typed right after FREQ in a note ("…, FREQ 133.3" → "133.3"), else null
@@ -976,14 +977,16 @@ function renderAtc() {
 // ---------- numbers only: performance fields (TO / LD weight, V-speeds, distances, flaps) ----------
 // The iPad has no keyboard with digits only; these fields (inputmode="none", class npad) get the eTechLog keypad instead.
 // The value goes into the field itself (input event), so saving and the limit check stay as for typing.
-const numEl = p => { const c = document.querySelector(`[data-ofp="${CSS.escape(p.ofp)}"]`); return c && c.querySelector(`input.npad[data-of="${CSS.escape(p.of)}"]`) };
+// an OFP field is found by its OFP and data-of; a field of the crew form (security search time) by its data-k
+const numEl = p => { if (!p) return null; if (p.of) { const c = document.querySelector(`[data-ofp="${CSS.escape(p.ofp)}"]`); return c && c.querySelector(`input.npad[data-of="${CSS.escape(p.of)}"]`) } return p.k ? document.querySelector(`input.npad[data-k="${CSS.escape(p.k)}"]`) : null };
 // leaving a number field: the app finishes the value (a time typed as minutes only gets its hour)
 function numLeave(p) { numMark(p, false); const el = numEl(p); if (el && API && API.commit) API.commit(el) }
 function numMark(p, on) { const el = numEl(p), f = el && el.closest('.fld'); if (f) f.classList.toggle('npad-on', on) }
 function openNum(el) {
-  if (el.readOnly || el.disabled) return; const c = el.closest('[data-ofp]'); if (!c || !el.dataset.of) return;
-  const p = ACT; if (p && p.mode === 'num' && p.of === el.dataset.of && p.ofp === c.dataset.ofp) return;
-  ACT = { mode: 'num', ofp: c.dataset.ofp, of: el.dataset.of, fresh: !!el.value }; HINT = null; leave(p); numMark(ACT, true); renderDock();
+  if (el.readOnly || el.disabled) return; const c = el.closest('[data-ofp]'), of = el.dataset.of || null, k = of ? null : (el.dataset.k || null);
+  if (of ? !c : !k) return;
+  const p = ACT; if (p && p.mode === 'num' && (of ? p.of === of && p.ofp === c.dataset.ofp : p.k === k)) return;
+  ACT = { mode: 'num', ofp: of ? c.dataset.ofp : null, of, k, fresh: !!el.value }; HINT = null; leave(p); numMark(ACT, true); renderDock();
 }
 function numSet(el, v) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })) }
 function numPress(code) {
@@ -1017,7 +1020,7 @@ function renderNum() {
   const el = numEl(ACT); const sheetOpen = !!document.querySelector('#sheet:not([hidden])');
   if (!el || el.readOnly || el.disabled || sheetOpen) { if (!el || el.readOnly || el.disabled) { const p = ACT; ACT = null; leave(p) } hideDock(); return }
   numMark(ACT, true);
-  const d = dockEl(), f = el.closest('.fld'), lab = f ? (f.querySelector('span') || f).childNodes[0].textContent.trim() : (el.getAttribute('aria-label') || ACT.of);
+  const d = dockEl(), f = el.closest('.fld'), lab = f ? (f.querySelector('span') || f).childNodes[0].textContent.trim() : (el.getAttribute('aria-label') || ACT.of || ACT.k);
   d.querySelector('#ak-title').textContent = lab;
   const mx = el.dataset.max ? +el.dataset.max : null, over = mx != null && el.value !== '' && +el.value > mx;
   const hint = d.querySelector('#ak-hint'); hint.classList.toggle('warn', over);
@@ -1031,7 +1034,7 @@ function renderNum() {
   d.querySelector('#ak-dig').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(n => keyBtn('n:' + n, n)).join('') + (el.dataset.dec ? keyBtn('n:.', '.', '', 'tečka', /\./.test(ACT.fresh ? '' : el.value)) : el.dataset.sign ? keyBtn('n:+', '+', '', 'plus') : '<span></span>') + keyBtn('n:0', '0') + (el.dataset.sign ? keyBtn('n:-', '−', '', 'minus') : '<span></span>');
   d.querySelector('#ak-act').innerHTML = keyBtn('bk', '⌫', 'bk', 'smazat') + keyBtn('next', 'Další ›', 't nx') + keyBtn('done', 'Hotovo', 't okk');
   paintGroups(d, null);
-  const was = d.hidden; d.hidden = false; const key = 'num' + ACT.of;
+  const was = d.hidden; d.hidden = false; const key = 'num' + (ACT.of || ACT.k);
   requestAnimationFrame(() => { document.body.style.paddingBottom = (d.offsetHeight + 16) + 'px'; if (was || VIS !== key) { VIS = key; const r = el.getBoundingClientRect(), lim = innerHeight - d.offsetHeight - 12; if (r.bottom > lim || r.top < 130) window.scrollBy({ top: r.bottom > lim ? r.bottom - lim : r.top - 130, behavior: 'smooth' }) } });
 }
 

@@ -1,0 +1,47 @@
+eTechLog – změna Z-070
+Verze: 0.7.32 (navazuje na Z-069 / 0.7.31)
+Datum: 2026-11-30
+
+Čas security search
+- Klepnutí na pole „Čas security search (UTC)“ neotevřelo žádnou klávesnici (od Z-067, iPad i telefon).
+  Teď se otevře klávesnice eTechLogu: číslice, NOW (= teď UTC), ⌫, Další ›, Hotovo.
+  Platí v OFP (krok Před) i u letu bez OFP. Prázdné pole dál = čas podpisu.
+
+Číslo letu (identifikátor jako na tištěném OFP – SUA6L, případně registrace OKWND)
+- Let s OFP ho bere přímo z OFP (řádek FLT) – beze změny.
+- Stránka deníku: vlastní sloupec „Č. letu“ hned za # (jako Flight No. na papíře), tučně.
+  Na telefonu pod trasou: „SUA6L · Obchodní (CAT)“; samostatný řádek Druh odpadl.
+- Detail letu: řádek „Číslo letu“.
+- Ruční zápis (bez OFP, z papíru, oprava): nápověda „jako na OFP, např. SUA6L“. Kdo napíše jen „6L“
+  (jak se píše na papír), dostane „SUA6L“ – označení provozovatele se bere z nahraných OFP a letů.
+  Registrace (OKWND, OK-WND) zůstane, jak je napsaná. Oprava zápisu nesahá na nezměněné číslo.
+- Testovací přepis z papíru: čísla letů celá (SUA4L místo 4L). Lety už vložené dřív zůstávají se „4L“.
+
+Stránka deníku na telefonu – závady
+- Tabulka „Závady a jejich odstranění“ byla na telefonu useknutá vpravo (CRS) a nešla posunout.
+  Teď je každá závada blok pod sebou: let · číslo závady, Závada, Odstranění závady / odklad (CRS, WO, TTAF).
+- iPad: tabulka o třech sloupcích jako dřív; buňky deníku o pár bodů užší, aby se nový sloupec vešel na šířku.
+
+Drobnost
+- Klávesnice ATIS: při velmi rychlém zavření mohla na pozadí vzniknout chyba (bez vlivu na data) – opraveno.
+
+Návrat
+- Na 0.7.31: eatl-Z-069-v0.7.31.zip. (Žádné nové druhy záznamů.)
+
+Nahrání
+- Všechny soubory ze zipu (kromě ZMENA-070.txt) do kořene repozitáře eatl. config.js se nemění.
+Soubory:
+  CHANGELOG.md
+  README.md
+  app.css
+  app.js
+  atis.js
+  fonts.css
+  ftl.js
+  i18n.js
+  index.html
+  lang-en.js
+  manifest.webmanifest
+  sw.js
+  vercel.json
+  version.js

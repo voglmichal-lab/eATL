@@ -1,5 +1,5 @@
 /* build stamp – must match version.js; the app warns about a partial upload */
-:root{--etl-build:"0.7.31"}
+:root{--etl-build:"0.7.32"}
 /* publish skeleton equivalents (the demo ran inside a host page that provided these) */
 :root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -815,7 +815,7 @@ table.ofplog .ofp-notebtn span{max-width:100%;white-space:normal;overflow-wrap:a
   .atl-head .kv b{font-size:.98rem}
   .atl-head .pg{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;padding:8px 12px}
   .atl-head .pg b{font-size:1.4rem}
-  .atl-page .scroll-x{overflow:visible}
+  .atl-page .scroll-x.atl-x{overflow:visible}
   table.atl{min-width:0;display:block}
   table.atl thead{display:none}
   table.atl tbody{display:block}
@@ -830,6 +830,11 @@ table.ofplog .ofp-notebtn span{max-width:100%;white-space:normal;overflow-wrap:a
   table.atl td.keep{order:4;flex:1 1 auto;align-self:center}
   table.atl tr::after{content:"";order:4;flex:0 0 100%;height:0}
   table.atl td.keep .keep-in{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;align-items:center}
+  table.atl td.c-fno{order:5;flex:0 0 100%;font-size:.92rem;margin-top:-2px}
+  table.atl td.c-fno:empty{display:none}
+  table.atl td.c-fno b{font-size:1.08rem}
+  table.atl td.c-fno .fno-kind{display:inline;color:var(--muted)}
+  table.atl td.c-kind{display:none}
   table.atl td.c-t{order:5;flex:0 0 25%;font-size:.95rem}
   table.atl td.c-w{order:6;flex:1 1 100%;white-space:normal!important}
   table.atl td.c-t,table.atl td.c-w{padding-top:5px;border-top:1px solid var(--line)}
@@ -881,3 +886,27 @@ table.ofplog .ofp-notebtn span{max-width:100%;white-space:normal;overflow-wrap:a
 .btn.choice .ch-tx small{font-size:.84rem;font-weight:500;opacity:.85;line-height:1.25}
 .btn.choice .ch-go{flex:none;font-size:1.4rem;opacity:.7}
 @media (max-width:640px){.ak-hint{font-size:.82rem;line-height:1.3;flex-basis:100%}.ak-title{font-size:1.05rem}.ak-top{min-height:0}}
+
+/* Z-070: flight number as on the OFP (SUA6L, OKWND) – its own column after the leg number, like Flight No. on paper;
+   cells a little narrower so the extra column still fits the iPad in landscape */
+@media (min-width:641px){table.atl th,table.atl td{padding-left:6px;padding-right:6px}}
+table.atl td.c-fno{white-space:nowrap}
+table.atl td.c-fno b{font-weight:700;letter-spacing:.02em}
+.fno-kind{display:none}
+table.defrect td.dr-where{white-space:nowrap}
+/* Z-070: phone – defects on the ATL page one under another (flight · number, defect, rectification) instead of three columns */
+@media (max-width:640px){
+  table.atl td.c-fno{white-space:normal}
+  table.defrect{display:block;min-width:0}
+  table.defrect thead{display:none}
+  table.defrect tbody{display:block}
+  table.defrect tr{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
+  table.defrect tr:last-child{border-bottom:0}
+  table.defrect td{display:block;width:auto!important;padding:0;border:0;min-width:0;overflow-wrap:anywhere}
+  table.defrect td.dr-where{white-space:normal;font-size:.86rem;color:var(--muted)}
+  table.defrect td.dr-where br{display:none}
+  table.defrect td.dr-where .dr-no::before{content:" · "}
+  table.defrect td[data-l]::before{content:attr(data-l);display:block;font-family:var(--f-display);font-weight:600;font-size:.66rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+  table.defrect tr.open td:nth-child(3){background:none}
+  table.defrect tr.open{box-shadow:inset 3px 0 0 var(--warn);padding-left:10px}
+}
