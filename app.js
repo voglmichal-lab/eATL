@@ -19,6 +19,14 @@ const DAILY={PRE:'Předletová prohlídka',DAILY:'Denní prohlídka',POST:'Polet
 const SVC_KIND={SVC_PRE:'Prohlídka před letem',SVC_POST:'Prohlídka po letu'};
 const DLAB=k=>DAILY[k]||SVC_KIND[k]||k;
 const PER_PAGE=5;
+// named taxi routes offered by the taxi keypad (Můj účet / Správa → Taxi trasy). One list for the whole company:
+// a route belongs to one airport (TAXI DEP by the departure, TAXI ARR by the landing airport) or to every airport ('').
+// Blue and orange line are there from the start; they can be taken off like any other.
+const RT_DEF=[['BLUE','L'],['ORANGE','L']];
+const rtDefaults=()=>Object.fromEntries(RT_DEF.map(([n,f])=>['*|'+n,{id:'*|'+n,apt:'',name:n,form:f,on:true,who:null,def:true}]));
+const rtNm=x=>String(x||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,16);
+const rtApt=x=>{const a=String(x||'').trim().toUpperCase();return /^[A-Z]{4}$/.test(a)?a:''};
+const rtTok=r=>r.form==='L'?r.name+' LINE':'ROUTE '+r.name;
 
 /* ---------- one window per device ---------- */
 // Two windows of the app on one device would each keep their own list of unsent records and overwrite each other's.
@@ -162,7 +170,7 @@ function rebuild(){
   all.forEach((e,i)=>{if(e.type==='rec.reset'){if(e.p&&e.p.scope==='all')cutAll=i;else cutOps=i}});
   all.forEach((e,i)=>{if(e.type==='rec.del'&&i>cutAll)((e.p&&e.p.keys)||[]).forEach(k=>dead.set(k,i))});
   const list=all.filter((e,i)=>!(i<cutAll||(i<cutOps&&!REC_CFG.has(e.type))||(dead.size&&evKeys(e).some(k=>dead.has(k)&&i<dead.get(k)))));
-  const s={ac:{},users:{},legs:{},defects:{},crs:[],preps:{},daily:{},svc:{},svcRes:{},logins:{},loginEv:[],oilAdds:{},grounds:[],secs:[],ofps:{},cfg:Object.assign({},CFG_DEFAULT),list,all,out:new Set(OUT)};
+  const s={ac:{},users:{},legs:{},defects:{},crs:[],preps:{},daily:{},svc:{},svcRes:{},logins:{},loginEv:[],oilAdds:{},grounds:[],secs:[],ofps:{},cfg:Object.assign({},CFG_DEFAULT),taxiRt:rtDefaults(),list,all,out:new Set(OUT)};
   for(const e of list){
     const p=e.p||{};const who={id:e.by,name:e.bn,at:e.at,ev:e.id,dev:e.dev};
     switch(e.type){
@@ -191,6 +199,10 @@ function rebuild(){
       case 'ac.ground':s.grounds.push(Object.assign({},p,who));break;
       case 'sec.sign':s.secs.push(Object.assign({},p,who));break;
       case 'cfg.set':Object.assign(s.cfg,p);s.cfgSet=who;break;
+      // anyone signed in adds a route; taking one off (or hiding a name used in OFPs) only CAMO / admin or whoever added it
+      case 'taxi.route':{const nm=rtNm(p.name),apt=rtApt(p.apt);if(!nm)break;const id=(apt||'*')+'|'+nm,x=s.taxiRt[id],by=s.users[e.by];
+        if(p.on===false&&!(by&&(has(by,'camo')||has(by,'admin')))&&!(x&&x.on&&x.who&&x.who.id===e.by))break;
+        s.taxiRt[id]={id,apt,name:nm,form:p.form==='L'||p.form==='R'?p.form:x?x.form:'R',on:p.on!==false,who};break}
       case 'user.prefs':{const x=s.users[p.userId],by=s.users[e.by];if(x&&p.prefs&&(e.by===p.userId||(by&&(by.roles||[]).includes('admin'))))x.prefs=Object.assign({},x.prefs||{},p.prefs);break}
       case 'crew.login':{const k=p.acId+'|'+p.date;const a=s.logins[k]||(s.logins[k]=[]);if(e.by&&!a.includes(e.by))a.push(e.by);s.loginEv.push(Object.assign({acId:p.acId,date:p.date},who));break}
       case 'ofp.import':if(!s.ofps[p.ofpId]){const o=s.ofps[p.ofpId]=Object.assign({},p.data,{ofpId:p.ofpId,acId:p.acId,file:p.file,imported:who,fill:{},defs:p.defs||null,signed:null,void:null});
@@ -215,7 +227,7 @@ function rebuild(){
   if(UI.closeLeg&&!s.legs[UI.closeLeg])UI.closeLeg=null;
   if(cutAll>=0&&BIND&&!s.ac[BIND]){BIND=null;store.set('etl.bind',null)}
 }
-const REC_CFG=new Set(['ac.upsert','user.upsert','cfg.set','rec.del','rec.reset']);
+const REC_CFG=new Set(['ac.upsert','user.upsert','cfg.set','taxi.route','rec.del','rec.reset']);
 // which record an event belongs to: deleting the record drops all its events
 function evKeys(e){const p=e.p||{},t=e.type||'',k=['ev:'+e.id];
   if(t.startsWith('leg.'))k.push('leg:'+p.legId);else if(t.startsWith('defect.'))k.push('def:'+p.defId);else if(t==='crs.issue')k.push('crs:'+p.crsId);else if(t.startsWith('crs.prep'))k.push('prep:'+p.prepId);
@@ -2249,6 +2261,7 @@ function evText(e){
     case 'cfg.set':if(Object.keys(p).length===1&&'testDel' in p)return `Testovací režim mazání záznamů ${p.testDel?'zapnut':'vypnut'}`;return `Nastavení provozovatele změněno – pravidla ${esc(FTL_RULES[p.ftlRules]||p.ftlRules||'')}${p.omRef?', '+esc(p.omRef):''}, základny ${esc((p.bases||[]).join(', '))}`;
     case 'user.upsert':return p.pinHash&&Object.keys(p).length===2?`Uživatel ${esc((S.users[p.userId]||{}).name||'')} – změna PINu`:`Uživatel ${esc(p.name||(S.users[p.userId]||{}).name||'')} – údaje uloženy`;
     case 'user.prefs':return `Uživatel ${esc((S.users[p.userId]||{}).name||'')} – nastavení účtu`;
+    case 'taxi.route':{const r={name:rtNm(p.name),form:p.form};const a=rtApt(p.apt);return p.on===false?`Taxi trasa ${esc(r.name)} odebrána – ${a?esc(a):'všechna letiště'}`:`Taxi trasa ${esc(rtTok(r))} uložena – ${a?esc(a):'všechna letiště'}`}
   }
   return esc(e.type);
 }
@@ -2266,7 +2279,7 @@ function viewAdmin(u){
   const c=S.cfg;const set=can.settings(u);
   const rules=(c.ofpRules||[]).filter(r=>r&&OFP_FL[r.k]);
   const head=(id,lab,h2,btn)=>`<div class="panel-head"><div><p class="label">${lab}</p><h2>${h2}</h2></div>${btn||''}</div>`;
-  const nav=[['adm-op','Provozovatel'],['adm-ac','Letadla',acs.length],['adm-us','Uživatelé',users.filter(x=>x.active!==false).length],['adm-ofp','OFP',rules.length],['adm-data','Záloha a synchronizace']].concat(has(u,'admin')&&mode()==='office'?[['adm-paper','Lety z papíru']]:[]).concat(has(u,'admin')?[['adm-test','Testovací režim']]:[]);
+  const nav=[['adm-op','Provozovatel'],['adm-ac','Letadla',acs.length],['adm-us','Uživatelé',users.filter(x=>x.active!==false).length],['adm-ofp','OFP',rules.length],['adm-rt','Taxi trasy',Object.values(S.taxiRt).filter(r=>r.on).length],['adm-data','Záloha a synchronizace']].concat(has(u,'admin')&&mode()==='office'?[['adm-paper','Lety z papíru']]:[]).concat(has(u,'admin')?[['adm-test','Testovací režim']]:[]);
   const opPanel=`<section class="panel adm-sec" id="adm-op">${head('adm-op','Nastavení provozovatele',`${esc(c.opName||'–')}${c.aoc?` <span class="muted adm-aoc">${esc(c.aoc)}</span>`:''}`,set?`<button class="btn sm" data-act="settings-form">Upravit nastavení</button>`:'<span class="muted">Mění jen správce</span>')}
     <dl class="kvgrid adm-kv"><dt>Domovské základny</dt><dd class="mono">${(c.bases||[]).map(esc).join(', ')||'–'}</dd>
     <dt>Doba letu a služby</dt><dd>${esc(FTL_BY[c.ftlBy]||c.ftlBy)}</dd>
@@ -2283,6 +2296,7 @@ function viewAdmin(u){
   const rulesPanel=`<section class="panel adm-sec" id="adm-ofp">${head('adm-ofp','OFP – předvyplnění a limity',`${rules.length} ${rules.length===1?'pravidlo':rules.length>1&&rules.length<5?'pravidla':'pravidel'}`,set?`<button class="btn sm" data-act="ofp-rules">Upravit</button>`:'')}
     ${rules.length?`<div class="scroll-x"><table class="plain adm-t"><thead><tr><th>Pole</th><th>Typ letadla</th><th>Předvyplnit</th><th class="r">Max</th></tr></thead><tbody>${rules.map(r=>`<tr><td>${esc(OFP_FL[r.k][1])}</td><td>${esc(r.type||'všechny')}</td><td class="mono">${esc(r.def||'–')}</td><td class="r mono">${r.max?fmtN(num(r.max)):'–'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Žádná pravidla.</p>'}
     <p class="muted adm-note">Předvyplněné hodnoty se uloží do OFP při nahrání – pozdější změna nastavení už nahraná OFP nezmění. Max vzletová a přistávací hmotnost se navíc hlídá podle limitů v OFP.</p></section>`;
+  const rtPanel=`<section class="panel adm-sec" id="adm-rt">${head('adm-rt','Klávesnice taxi – predikce','Taxi trasy')}${rtBox(u)}</section>`;
   const dataPanel=`<div class="two adm-sec" id="adm-data">
   <section class="panel">${head('','Data','Záloha a obnova')}
     <p class="muted">Data leží ve sdílené databázi a zároveň v každém zařízení, které deník otevřelo. Úplná záloha je celý log podpisů – z něj se dá cokoliv obnovit.</p>
@@ -2292,7 +2306,7 @@ function viewAdmin(u){
   <section class="panel">${head('','Toto zařízení','Synchronizace')}${syncDetails()}</section>
   </div>`;
   return `<nav class="adm-nav" aria-label="Části správy">${nav.map(([id,t,n])=>`<button type="button" class="chip" data-act="adm-go" data-id="${id}">${t}${n!=null?` <span class="muted">${n}</span>`:''}</button>`).join('')}</nav>
-  <div class="adm">${opPanel}${acPanel}${usPanel}${rulesPanel}${dataPanel}${paperPanel(u)}${testPanel(u)}</div>`;
+  <div class="adm">${opPanel}${acPanel}${usPanel}${rulesPanel}${rtPanel}${dataPanel}${paperPanel(u)}${testPanel(u)}</div>`;
 }
 function syncDetails(){
   const s=syncInfo();
@@ -3470,7 +3484,7 @@ function openGoLive(acId){
    The package is a set of signed records. Records only ever get added and each has its own id,
    so taking over the same data twice, or in both directions, never duplicates or overwrites anything.
    Records taken over are queued for upload here too: whichever iPad gets signal first sends them. */
-const HO_TYPES=new Set(['svc.resolve','user.prefs','leg.split','rec.del','rec.reset','crs.prep','crs.prep.drop','oil.add','crew.login','user.upsert','ac.upsert','cfg.set','leg.open','leg.sign','leg.amend','leg.void','defect.report','defect.defer','defect.rectify','crs.issue','ac.ground','daily.sign','sec.sign','ofp.import','ofp.fill','ofp.sign','ofp.void','ofp.close','ofp.reopen']);
+const HO_TYPES=new Set(['svc.resolve','user.prefs','taxi.route','leg.split','rec.del','rec.reset','crs.prep','crs.prep.drop','oil.add','crew.login','user.upsert','ac.upsert','cfg.set','leg.open','leg.sign','leg.amend','leg.void','defect.report','defect.defer','defect.rectify','crs.issue','ac.ground','daily.sign','sec.sign','ofp.import','ofp.fill','ofp.sign','ofp.void','ofp.close','ofp.reopen']);
 const HO_HOURS=36,HO_CHUNK=900;
 let hoRun=null;
 function hoAcId(){return mode()==='crew'?BIND:UI.acId}
@@ -3673,6 +3687,56 @@ function openUserForm(id){
     emit([['user.upsert',p]]);closeSheet();toast('Uživatel uložen');
   }});
 }
+// the company list of named taxi routes (Můj účet and Správa). A change is saved at once (taxi.route), not with the sheet's Uložit.
+// Names typed in OFPs are offered at their airport without saving; here they can be hidden (typo) by CAMO / admin.
+function rtBox(u){
+  const boss=has(u,'camo')||has(u,'admin'),A=self.ETL_ATIS;
+  const L=Object.values(S.taxiRt),used=A&&A.rtUsedAll?A.rtUsedAll():{};
+  const mark=t=>A&&A.rtMark?A.rtMark(t):'';
+  const mine=r=>boss||(!!u&&!!r.who&&r.who.id===u.id);
+  const it=r=>`<span class="rt-it"><span class="rt-n">${mark(rtTok(r))}${esc(rtTok(r))}</span>${mine(r)?`<button type="button" class="rt-x" data-act="rt-off" data-id="${esc(r.id)}" aria-label="Odebrat ${esc(rtTok(r))}" title="Odebrat">×</button>`:''}</span>`;
+  const hist=(a,t)=>{const n=t.replace(/^ROUTE /,'').replace(/ LINE$/,'');return `<span class="rt-it used"><span class="rt-n">${mark(t)}${esc(t)}</span><small>z OFP</small>${boss?`<button type="button" class="rt-x" data-act="rt-hide" data-id="${esc(a+'|'+n)}" aria-label="Skrýt ${esc(t)}" title="Nenabízet">×</button>`:''}</span>`};
+  const offIt=r=>`<span class="rt-it off"><span class="rt-n">${esc(rtTok(r))}</span><button type="button" class="linkbtn" data-act="rt-on" data-id="${esc(r.id)}">vrátit</button></span>`;
+  const byName=(a,b)=>a.name.localeCompare(b.name);
+  const grp=(apt,lab)=>{
+    const on=L.filter(r=>r.apt===apt&&r.on).sort(byName),off=L.filter(r=>r.apt===apt&&!r.on).sort(byName);
+    const hs=apt?(used[apt]||[]).filter(t=>{const n=t.replace(/^ROUTE /,'').replace(/ LINE$/,'');return !L.some(r=>r.apt===apt&&r.name===n)}):[];
+    if(!on.length&&!hs.length&&!(boss&&off.length))return '';
+    return `<div class="rt-grp"><p class="label">${lab}</p><div class="rt-list">${on.map(it).join('')}${hs.map(t=>hist(apt,t)).join('')}${boss?off.map(offIt).join(''):''}</div></div>`};
+  const apts=[...new Set(L.filter(r=>r.apt).map(r=>r.apt).concat(Object.keys(used)))].sort();
+  const groups=grp('','Všechna letiště – nabídne se po prvním písmenu')+apts.map(a=>grp(a,a)).join('');
+  return `<div class="rt-box">
+    <div class="rt-add"><label class="fld"><span>Letiště</span><input type="text" class="icao rt-apt" maxlength="4" value="${esc(UI.rtApt||'')}" placeholder="všechna" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
+      <label class="fld"><span>Název</span><input type="text" class="rt-name" maxlength="22" placeholder="VENUS" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
+      <label class="fld"><span>Tvar</span><select class="rt-form"><option value="R">ROUTE …</option><option value="L">… LINE</option></select></label>
+      <button type="button" class="btn sm primary" data-act="rt-add">${ICON.plus}Přidat</button></div>
+    ${groups||'<p class="muted">Seznam je prázdný.</p>'}
+    <p class="muted adm-note">Společné pro všechny uživatele a iPady, ukládá se hned. TAXI DEP nabízí trasy letiště odletu, TAXI ARR letiště přistání (při divertu letiště divertu). Trasy „z OFP“ se nabízejí samy, protože už jednou zazněly.${boss?' Odebrat jde cokoli, skrytá trasa „z OFP“ se přestane nabízet.':' Odebrat jde trasa, kterou jste přidali; ostatní CAMO nebo správce.'}</p>
+  </div>`;
+}
+function rtRefresh(){document.querySelectorAll('#sheet .rt-box').forEach(el=>{el.outerHTML=rtBox(me())})}
+function rtAdd(btn){
+  const box=btn.closest('.rt-box');if(!box)return;const u=me();if(!u){toast('Nejdřív se přihlaste.');return}
+  const q=c=>box.querySelector(c);const ai=q('.rt-apt'),ni=q('.rt-name'),fi=q('.rt-form');
+  const aRaw=String(ai.value||'').trim().toUpperCase(),apt=rtApt(aRaw);
+  if(aRaw&&!apt){toast('Letiště jako 4 písmena ICAO, nebo prázdné = všechna letiště.');ai.focus();return}
+  // "BLUE LINE" or "ROUTE VENUS" typed whole: the form comes with it
+  let raw=String(ni.value||'').trim().toUpperCase(),form=fi.value==='L'?'L':'R';
+  let m=/^ROUTE\s*(.+)$/.exec(raw);if(m){raw=m[1];form='R'}else{m=/^(.+?)\s*LINE$/.exec(raw);if(m){raw=m[1];form='L'}}
+  const name=rtNm(raw);if(!name){toast('Vyplňte název trasy (písmena a číslice).');ni.focus();return}
+  const x=S.taxiRt[(apt||'*')+'|'+name];
+  if(x&&x.on&&x.form===form){toast(`${rtTok(x)} už v seznamu je`);return}
+  UI.rtApt=apt;emit([['taxi.route',{apt,name,form,on:true}]]);rtRefresh();
+  toast(`${rtTok({name,form})} – ${apt||'všechna letiště'}`);
+  const n2=document.querySelector('#sheet .rt-box .rt-name')||document.querySelector('.rt-box .rt-name');if(n2&&matchMedia('(pointer:fine)').matches)n2.focus();
+}
+function rtOff(id,hide){
+  const u=me();if(!u)return;
+  if(hide){const i=id.indexOf('|'),apt=id.slice(0,i),name=id.slice(i+1);emit([['taxi.route',{apt,name,on:false}]]);rtRefresh();toast(`${name} se na ${apt} přestane nabízet`);return}
+  const r=S.taxiRt[id];if(!r)return;
+  emit([['taxi.route',{apt:r.apt,name:r.name,form:r.form,on:false}]]);rtRefresh();toast(`${rtTok(r)} odebráno`);
+}
+function rtOn(id){const r=S.taxiRt[id];if(!r)return;emit([['taxi.route',{apt:r.apt,name:r.name,form:r.form,on:true}]]);rtRefresh()}
 // personal settings of the signed-in pilot: ATIS / clearance fields and quick notes (user.prefs), own PIN (user.upsert)
 function openAccount(){
   const u=me();if(!u)return;
@@ -3680,6 +3744,7 @@ function openAccount(){
   openSheet('Můj účet',`<p class="muted">${esc(u.name)} · ${u.roles.map(r=>ROLE[r]).join(', ')}</p>
     <section class="acct-sec"><h3>Jazyk aplikace / Language</h3><div class="fgrid"><label class="fld"><span>Jazyk</span><select id="ac-lang" data-notr><option value="cs" ${ul==='cs'?'selected':''}>Čeština</option><option value="en" ${ul==='en'?'selected':''}>English</option></select></label></div></section>
     ${self.ETL_ATIS?`<section class="acct-sec"><h3>Zápis ATIS a clearance</h3><p class="muted">Pořadí a výběr polí na klávesnici eTechLogu. Volitelná pole („přes tlačítko“) se v řádku objeví, až je použijete. Platí jen pro vás, na každém iPadu.</p>${ETL_ATIS.cfgEditor()}</section>`:''}
+    ${self.ETL_ATIS?`<section class="acct-sec"><h3>Taxi – pojmenované trasy</h3>${F.check('ac-rtpred','Nabízet trasy nad klávesnicí (predikce)',!((u.prefs||{}).rtPred===false))}<p class="muted">Vypínač platí jen pro vás. Seznam tras je společný pro celou firmu.</p>${rtBox(u)}</section>`:''}
     <section class="acct-sec"><h3>Změna PINu</h3><p class="muted">Vyplňte jen když PIN měníte.</p><div class="fgrid">
       <label class="fld"><span>Současný PIN</span><input type="password" id="ac-pin0" inputmode="numeric" autocomplete="off"></label>
       <label class="fld"><span>Nový PIN (4–6 číslic)</span><input type="password" id="ac-pin1" inputmode="numeric" autocomplete="off"></label>
@@ -3695,6 +3760,7 @@ function openAccount(){
     const prefs={};
     if(self.ETL_ATIS){const c=ETL_ATIS.cfgResult();if(JSON.stringify(c)!==JSON.stringify((u.prefs||{}).atis||null))prefs.atis=c}
     {const l=v('ac-lang');if((l==='cs'||l==='en')&&l!==((u.prefs||{}).lang==='en'?'en':'cs'))prefs.lang=l}
+    if(document.getElementById('ac-rtpred')){const on=chk('ac-rtpred');if(on!==((u.prefs||{}).rtPred!==false))prefs.rtPred=on}
     if(Object.keys(prefs).length)items.unshift(['user.prefs',{userId:uid,prefs}]);
     closeSheet();if(!items.length){toast('Beze změny');return}
     emit(items);toast(items.some(x=>x[0]==='user.upsert')?'Uloženo, PIN změněn':'Nastavení uloženo');
@@ -3895,6 +3961,10 @@ document.addEventListener('click',e=>{
     case 'ho':openHandover();break;
     case 'ofp-pdf':openOfpPdf(id);break;
     case 'ofp-rules':openOfpRules();break;
+    case 'rt-add':rtAdd(t);break;
+    case 'rt-off':rtOff(id,false);break;
+    case 'rt-hide':rtOff(id,true);break;
+    case 'rt-on':rtOn(id);break;
     case 'ofp-dv-add':ofpSet(id,'m_n',String(Math.max(3,+ofpVal(ofpOf(id),'m_n')||0)+1));ofpFlush();render();break;
     case 'ofp-divert':{const [oid,r,to]=String(id).split('|');ofpSet(oid,'dv','1');ofpSet(oid,'dv_r',r||'0');if(to)ofpSet(oid,'dv_to',to);ofpFlush();render();setTimeout(()=>{const el=document.querySelector(r==='x'&&!to?'[data-of="dv_to"]':'[data-of="dv_start"]');if(el){el.scrollIntoView({block:'center'});el.focus()}},50);break}
     case 'ofp-divert-undo':ofpSet(id,'dv','');ofpFlush();render();toast('Divert zrušen – vyplněné údaje zůstávají uložené');break;
@@ -4015,6 +4085,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden
     const t=e.target,nx=nextField(t);if(nx){e.preventDefault();nx.focus();return}if(!t.form){e.preventDefault();t.blur();return}}
   if(e.key==='Enter'&&UI.noteEd&&e.target&&/^n-(alt|freq|hdg|txt)$/.test(e.target.id)){e.preventDefault();const k=e.target.id.slice(2);if(k==='alt'){const er=document.getElementById('n-err');if(er){er.textContent='Vyberte CLB ↑ nebo DESC ↓.';er.hidden=false}}else noteAction('note-add',k+'|')}});
 
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||!e.target||!e.target.closest)return;const b=e.target.closest('.rt-box');if(!b||!e.target.matches('.rt-name,.rt-apt'))return;
+  e.preventDefault();if(e.target.matches('.rt-apt')){const n=b.querySelector('.rt-name');if(n)n.focus();return}const btn=b.querySelector('[data-act="rt-add"]');if(btn)rtAdd(btn)},true);
 document.addEventListener('submit',async e=>{
   const f=e.target;e.preventDefault();
   if(f.id==='sf'&&sheetSubmit){
@@ -4046,7 +4118,7 @@ document.addEventListener('submit',async e=>{
 });
 
 /* ---------- boot ---------- */
-if(self.ETL_ATIS)ETL_ATIS.bind({nextField,commit:t4Commit,prefs:()=>{const u=me();return u&&u.prefs||null},ofpOf,ofpVal,ofpSet,ofps:()=>Object.values((S&&S.ofps)||{}),arrApt:o=>ofpVal(o,'dv')?divTo(o):o.des,noteBtn,atcDone,noteSheet:(oid,key,wpt)=>{openNoteEditor(oid,key,wpt);noteAction('note-tab','txt')}});
+if(self.ETL_ATIS)ETL_ATIS.bind({nextField,commit:t4Commit,prefs:()=>{const u=me();return u&&u.prefs||null},ofpOf,ofpVal,ofpSet,ofps:()=>Object.values((S&&S.ofps)||{}),taxiRoutes:()=>Object.values((S&&S.taxiRt)||{}),arrApt:o=>ofpVal(o,'dv')?divTo(o):o.des,noteBtn,atcDone,noteSheet:(oid,key,wpt)=>{openNoteEditor(oid,key,wpt);noteAction('note-tab','txt')}});
 if(PH())PH().bind({db:()=>db,online:()=>!!db&&!SIMOFF&&navigator.onLine!==false&&net.state!=='auth'&&net.state!=='local',onChange:()=>{renderPill();const sb=document.getElementById('syncbody');if(sb)sb.innerHTML=syncDetails()}});
 themeApply(themeGet());try{window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(themeGet()==='auto')themeApply('auto')})}catch(e){}
 rebuild();render();initDb();

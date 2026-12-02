@@ -182,6 +182,9 @@ const RT_MAX = 16;
 const RT_ICON = '<svg class="rt-ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="12.5" r="2"/><circle cx="12.5" cy="3.5" r="2"/><path d="M3.5 10.5V8a3 3 0 0 1 3-3h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
 function rtParse(x) { const s = String(x || ''); let m = /^ROUTE ?(.*)$/.exec(s); if (m) return { n: m[1], f: 'R' }; m = /^(.*?) ?LINE$/.exec(s); if (m) return { n: m[1], f: 'L' }; return { n: s.trim(), f: 'R' } }
 const rtMake = (n, f) => f === 'L' ? n + ' LINE' : 'ROUTE ' + n;
+// a coloured line gets a dot of its colour instead of the route icon – found faster on the chip row
+const RT_COL = { BLUE: '#3b7be8', ORANGE: '#f28c28', GREEN: '#2fa556', RED: '#e04848', YELLOW: '#ecc62c', PURPLE: '#9157d6', PINK: '#e96aaa', WHITE: '#f4f4f4', BROWN: '#9a6430', GREY: '#8e8e8e', GRAY: '#8e8e8e', BLACK: '#1b1b1b' };
+const rtMark = x => { const c = RT_COL[rtParse(x).n]; return c ? `<i class="rt-dot" style="background:${c}"></i>` : RT_ICON };
 function viaSegs(a) {
   const seg = []; let prev = null;
   (a || []).forEach((x, i) => {
@@ -337,32 +340,61 @@ function rtDrop(p) {
   const f = ctxOf(p.oid, p.key); if (!f || !isTaxi(f)) return; const x = f.v.via[i];
   if (x != null && isNamed(x) && !rtParse(x).n) { f.v.via.splice(i, 1); save(f.o, f.key, { v: f.v, note: f.st.note, prev: f.prev }) }
 }
-// names used at this airport before (both taxi fields of all OFPs), newest first
-function rtKnown(f) {
-  const apt = aptOf(f.o, f.key), out = [];
+// names used at an airport (both taxi fields of all OFPs), newest first; one field can be left out (the one being typed)
+function rtUsed(apt, skipO, skipK, max) {
+  const out = []; if (!apt || !API) return out;
   const list = API.ofps().slice().sort((a, b) => String(b.date || '') + (b.std || '') > String(a.date || '') + (a.std || '') ? 1 : -1);
   for (const x of list) for (const kk of ['taxiDep', 'taxiArr']) {
-    if (x.ofpId === f.o.ofpId && kk === f.key) continue;
+    if (x.ofpId === skipO && kk === skipK) continue;
     if (aptOf(x, kk) !== apt) continue; const raw = x.fill && x.fill['k_' + kk]; if (!raw) continue;
     let st; try { st = JSON.parse(raw) } catch (e) { continue }
     const via = st && st.v && st.v.via; if (!Array.isArray(via)) continue;
-    for (const t of via) if (typeof t === 'string' && isNamed(t) && rtParse(t).n && !out.includes(t)) { out.push(t); if (out.length >= 8) return out }
+    for (const t of via) if (typeof t === 'string' && isNamed(t) && rtParse(t).n && !out.includes(t)) { out.push(t); if (max && out.length >= max) return out }
   }
   return out;
 }
-// the row above the keypad in VIA: routes known at the airport + "Trasa…"; while a name is typed: ✓, its form and the known names that fit
+// every airport with the names used there – for the list in Můj účet / Správa
+function rtUsedAll() {
+  const m = {}; if (!API) return m;
+  const list = API.ofps().slice().sort((a, b) => String(b.date || '') + (b.std || '') > String(a.date || '') + (a.std || '') ? 1 : -1);
+  for (const x of list) for (const kk of ['taxiDep', 'taxiArr']) {
+    const a = aptOf(x, kk), raw = a && x.fill && x.fill['k_' + kk]; if (!raw) continue;
+    let st; try { st = JSON.parse(raw) } catch (e) { continue }
+    const via = st && st.v && st.v.via; if (!Array.isArray(via)) continue;
+    const out = m[a] || (m[a] = []);
+    for (const t of via) if (typeof t === 'string' && isNamed(t) && rtParse(t).n && !out.includes(t)) out.push(t);
+  }
+  return m;
+}
+// the company list (Můj účet / Správa → Taxi trasy): { apt: '' = every airport, name, form, on }
+const rtList = () => { try { return (API && API.taxiRoutes && API.taxiRoutes()) || [] } catch (e) { return [] } };
+const rtPredOn = () => { const p = API && API.prefs && API.prefs(); return !(p && p.rtPred === false) };
+// what the keypad offers: here = saved for this airport + used here before (without the removed ones), glob = saved for every airport
+function rtKnown(f) {
+  if (!rtPredOn()) return { here: [], glob: [] };
+  const apt = aptOf(f.o, f.key), L = rtList(), nm = t => rtParse(t).n;
+  const off = new Set(apt ? L.filter(r => !r.on && r.apt === apt).map(r => r.name) : []);
+  const here = apt ? L.filter(r => r.on && r.apt === apt).sort((a, b) => a.name.localeCompare(b.name)).map(r => rtMake(r.name, r.form)) : [];
+  for (const t of rtUsed(apt, f.o.ofpId, f.key, 12)) if (!off.has(nm(t)) && !here.some(x => nm(x) === nm(t))) here.push(t);
+  const glob = L.filter(r => r.on && !r.apt && !off.has(r.name)).sort((a, b) => a.name.localeCompare(b.name)).map(r => rtMake(r.name, r.form)).filter(x => !here.some(y => nm(y) === nm(x)));
+  return { here: here.slice(0, 12), glob };
+}
+// the row above the keypad in VIA: routes of the airport + "Trasa…"; while a name is typed: ✓, its form and the saved names
+// that start the same (B → BLUE LINE) – a tap writes the whole name and its form and goes back to the taxiways
 function rtChips(f, ch, nm) {
-  const apt = aptOf(f.o, f.key), known = rtKnown(f);
-  const kchip = x => `<button type="button" class="ak-chip rtk" data-ak="rtk:${esc(x)}">${RT_ICON}${esc(x)}</button>`;
+  const apt = aptOf(f.o, f.key), K = rtKnown(f);
+  const kchip = x => `<button type="button" class="ak-chip rtk" data-ak="rtk:${esc(x)}">${rtMark(x)}${esc(x)}</button>`;
   if (nm) {
     const cur = f.v.via[ACT.nm.i], p = rtParse(cur);
     let h = p.n ? `<button type="button" class="ak-chip ok" data-ak="rtok:">✓ ${esc(cur)}<small>pak pojezdové dráhy</small></button>` : '<button type="button" class="ak-chip pre" data-ak="rtok:">Zrušit trasu</button>';
     h += '<span class="ak-cl">Tvar:</span>' + ['R', 'L'].map(x => `<button type="button" class="ak-chip${p.f === x ? ' on' : ''}" data-ak="rtf:${x}">${x === 'R' ? 'ROUTE …' : '… LINE'}</button>`).join('');
-    const ks = known.filter(x => x !== cur && (!p.n || rtParse(x).n.startsWith(p.n)));
-    if (ks.length) h += `<span class="ak-cl">Na ${esc(apt)}:</span>` + ks.map(kchip).join('');
+    const fit = x => x !== cur && (!p.n || rtParse(x).n.startsWith(p.n));
+    const a = K.here.filter(fit), b = K.glob.filter(fit);
+    if (a.length) h += `<span class="ak-cl">Na ${esc(apt)}:</span>` + a.map(kchip).join('');
+    if (b.length) h += `<span class="ak-cl">${a.length ? 'Všude:' : 'Trasy:'}</span>` + b.map(kchip).join('');
     return h;
   }
-  const ks = known.filter(x => !f.v.via.includes(x));
+  const ks = K.here.filter(x => !f.v.via.includes(x)).slice(0, 8);
   if (ks.length) ch += `<span class="ak-cl">Trasy na ${esc(apt)}:</span>` + ks.map(kchip).join('');
   return ch + `<button type="button" class="ak-chip q" data-ak="rt:">${RT_ICON}Trasa…<small>VENUS, blue line</small></button>`;
 }
@@ -637,7 +669,7 @@ function slotHTML(f, i, s) {
       if (g.i == null) return esc(g.t);
       const p = rtParse(f.v.via[g.i]), cur = g.i === ed, nm = p.n ? esc(p.n) : (cur ? '' : '?');
       const w = (cur ? nm + '<span class="rt-caret"></span>' : nm);
-      return `<span class="rt${cur ? ' on' : ''}" data-ak-rt="${g.i}">${RT_ICON}${p.f === 'L' ? w + ' LINE' : 'ROUTE ' + w}</span>`;
+      return `<span class="rt${cur ? ' on' : ''}" data-ak-rt="${g.i}">${rtMark(f.v.via[g.i])}${p.f === 'L' ? w + ' LINE' : 'ROUTE ' + w}</span>`;
     }).join(', ') + '</span>';
   }
   const last = f.type === 'atis' && f.prev && f.prev.length ? f.prev[f.prev.length - 1] : null;
@@ -800,7 +832,7 @@ function renderDock() {
   if (ACT.newAtis && f.type === 'atis') ch = `<button type="button" class="ak-chip pre" data-ak="clean:">Celý jiný<small>smazat hodnoty z ${esc(ACT.newAtis)}</small></button>` + ch;
   const NM = isTaxi(f) && k === 'via' && rtOn(f);
   if (isTaxi(f) && k === 'via') ch = rtChips(f, ch, NM);
-  if (NM) { d.querySelector('#ak-title').textContent = FIELDS[f.key].title + ' · NÁZEV TRASY'; if (!HINT) hint.textContent = 'Název, jak zazní: V E N U S, i s číslicemi (A A 1). Barevná čára: B L U E a … LINE. Pojezdové dráhy dál po ✓.' }
+  if (NM) { d.querySelector('#ak-title').textContent = FIELDS[f.key].title + ' · NÁZEV TRASY'; if (!HINT) hint.textContent = rtPredOn() ? 'Název, jak zazní: V E N U S, i s číslicemi (A A 1). Uložená trasa se nabídne po prvním písmenu (B → BLUE LINE). Pojezdové dráhy dál po ✓.' : 'Název, jak zazní: V E N U S, i s číslicemi (A A 1). Barevná čára: B L U E a … LINE. Pojezdové dráhy dál po ✓.' }
   d.querySelector('#ak-chips').innerHTML = ch;
   const ctx = d.querySelector('#ak-ctx');
   if (kind === 'abc') {
@@ -1199,10 +1231,10 @@ function bind(api) {
 function after() { if (ACT) renderDock(); else hideDock() }
 
 return {
-  bind, field, after, cfgEditor, cfgResult, lineOf, plan, FIELDS, openAtc, nbId, openNum,
+  bind, field, after, cfgEditor, cfgResult, lineOf, plan, FIELDS, openAtc, nbId, openNum, rtUsedAll, rtMark,
   // the sheet closes: a keypad for one of its fields goes too
   closeNum: () => { if (ACT && ACT.mode === 'num' && !numEl(ACT)) close() },
   // for tests
-  _: { DEF, PRESETS, presetCfg, sanitize, empty, slotsOf, fmtSlot, outSlot, atomsStr, apply, setSlot, firstEmpty, nextIdx, fmtRoute, okDigit, fmtTrend, fmtVia, isNamed, rtParse, atcType, atcBack, atcCommit, atcGuide, atcOrder, noteFreq, fmtFreq, get ACT() { return ACT }, set ACT(x) { ACT = x }, get API() { return API }, get HINT() { return HINT } }
+  _: { DEF, PRESETS, presetCfg, sanitize, empty, slotsOf, fmtSlot, outSlot, atomsStr, apply, setSlot, firstEmpty, nextIdx, fmtRoute, okDigit, fmtTrend, fmtVia, isNamed, rtParse, rtKnown, rtChips, rtUsed, atcType, atcBack, atcCommit, atcGuide, atcOrder, noteFreq, fmtFreq, get ACT() { return ACT }, set ACT(x) { ACT = x }, get API() { return API }, get HINT() { return HINT } }
 };
 })();

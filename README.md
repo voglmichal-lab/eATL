@@ -297,6 +297,14 @@ na vlastní klávesnici eTechLogu místo klávesnice iPadu. Ťuknutím na polí�
   ťuknutím na ni jde název opravit. Trasy použité na letišti (TAXI DEP i ARR ze všech OFP) se příště nabízejí jako čip
   *Trasy na EBOS:* – stačí jedno ťuknutí; při psaní názvu se nabídnou ty, které začínají stejně. Do OFP a PDF:
   `VIA ROUTE VENUS, HOLD SHORT RWY 30`, `VIA B, BLUE LINE`. Starší verze trasu zobrazí jako text.
+- **Seznam tras – predikce** (od 0.7.38): *Můj účet → Taxi – pojmenované trasy* (i *Správa → Taxi trasy*). Společný
+  seznam pro celou firmu: letiště (ICAO, prázdné = všechna letiště), název a tvar. TAXI DEP bere trasy letiště odletu,
+  TAXI ARR letiště přistání (při divertu letiště divertu). Trasy letiště jsou v řádku nad klávesnicí hned u VIA;
+  po *Trasa…* se nabídnou i trasy pro všechna letiště a po prvním písmenu jen ty, které tak začínají (B → `BLUE LINE`) –
+  jedno ťuknutí zapíše název i tvar a klávesnice se vrátí na pojezdové dráhy. Od začátku jsou v seznamu BLUE LINE a
+  ORANGE LINE. Přidat smí každý přihlášený, odebrat CAMO / správce nebo ten, kdo trasu přidal; CAMO / správce může
+  skrýt i název „z OFP“ (překlep), aby se přestal nabízet. Změna se ukládá hned (záznam `taxi.route`, v auditu) a jde
+  i přes předání mezi iPady. Vypínač *Nabízet trasy nad klávesnicí* platí jen pro daného pilota.
 
 ## Ovládání na iPadu
 - **ATO jen minutami.** U bodů trati stačí napsat minuty jako na papíře: „40“ → 10:40. Hodinu doplní aplikace podle

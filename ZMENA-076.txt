@@ -1,0 +1,23 @@
+eTechLog – změna Z-076
+Verze: 0.7.38 (navazuje na Z-075 / 0.7.37)
+
+V Supabase se nic nespouští. config.js se nemění.
+
+Taxi trasy – predikce podle letiště
+- Můj účet → „Taxi – pojmenované trasy“ (a Správa → Taxi trasy): společný seznam pro celou firmu.
+  Letiště (ICAO, prázdné = všechna letiště), název a tvar ROUTE … / … LINE. Ukládá se hned.
+- Od začátku jsou v seznamu BLUE LINE a ORANGE LINE pro všechna letiště.
+- Klávesnice bere letiště z OFP: TAXI DEP = letiště odletu, TAXI ARR = letiště přistání (při divertu letiště divertu).
+- U VIA: čipy „Trasy na EBOS:“ = uložené trasy letiště + trasy, které už zazněly v jiných OFP.
+- Po „Trasa…“ se nabídnou i trasy pro všechna letiště. Po prvním písmenu zůstanou jen ty, které tak začínají
+  (B → BLUE LINE). Jedno ťuknutí zapíše název i tvar a klávesnice se vrátí na pojezdové dráhy.
+- Vlastní název jde napsat dál jako dřív (písmena + ✓).
+- Barevné čáry mají v čipu barevnou tečku místo ikony trasy.
+- Přidat trasu smí každý přihlášený. Odebrat ji smí CAMO / správce, nebo ten, kdo ji přidal.
+  CAMO / správce může skrýt i název „z OFP“ (překlep), aby se přestal nabízet; odebranou trasu jde vrátit.
+- Vypínač „Nabízet trasy nad klávesnicí (predikce)“ v Můj účet platí jen pro daného pilota.
+- Nový záznam taxi.route: v auditu, přenáší se i při předání mezi iPady (QR / soubor).
+- Angličtina doplněna.
+
+Návrat na předchozí verzi: nahrát všechny soubory z eatl-Z-075-v0.7.37.zip.
+Uložené trasy zůstanou v datech; verze 0.7.37 je jen nezobrazuje (nabízí dál trasy z OFP).
