@@ -1,0 +1,39 @@
+eTechLog – změna Z-075
+Verze: 0.7.37 (navazuje na Z-073 / 0.7.35; nahrazuje Z-074)
+
+Jako Z-074, ale BEZ Správy iPadů a bez změn přihlašování – ty jsou odložené na později.
+Přihlašování zůstává jako v Z-073: společný účet iPadů + jméno a PIN, osobní e-mail pro web.
+V Supabase se nic nespouští (devices.sql z Z-074 není potřeba).
+
+Taxi – pojmenované trasy (VENUS, NEPTUN, AA1, blue line)
+- U VIA je v řádku nad klávesnicí čip „Trasa…“. Na klávesnici nic nepřibylo.
+- Po ťuknutí se písmena a číslice skládají do jednoho názvu: V E N U S = ROUTE VENUS, A A 1 = ROUTE AA1.
+  Tvar ROUTE … / … LINE (B L U E + … LINE = BLUE LINE).
+- Název ukončí ✓, Další › nebo HOLD SHORT / CROSS / EXIT / RWY. Pak se zase píšou pojezdové dráhy.
+- V poli je trasa jedna oblá značka s ikonou trasy: ⌫ ji smaže celou, ťuknutím na ni jde název opravit.
+- Trasy použité na letišti (TAXI DEP i ARR ze všech OFP) se příště nabízejí jako čipy „Trasy na EBOS:“ – jedno ťuknutí.
+  Při psaní názvu se nabídnou ty, které začínají stejně.
+- Do OFP a PDF: VIA ROUTE VENUS, HOLD SHORT RWY 30 / VIA B, BLUE LINE.
+
+Pokud už byl nahraný Z-074
+- Stačí nahrát tento zip. Soubor supabase/devices.sql na GitHubu může zůstat (aplikace ho nepoužívá).
+- iPady zapsané ve Správě → iPady zůstanou v datech, tato verze je nezobrazuje ani nepřiřazuje letadlo.
+
+Návrat na předchozí verzi: nahrát všechny soubory z eatl-Z-073-v0.7.35.zip – trasy zůstanou v OFP jako text.
+
+Soubory:
+  CHANGELOG.md
+  README.md
+  app.css
+  app.js
+  atis.js
+  fonts.css
+  ftl.js
+  i18n.js
+  index.html
+  lang-en.js
+  manifest.webmanifest
+  photo.js
+  sw.js
+  vercel.json
+  version.js

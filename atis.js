@@ -61,7 +61,7 @@ const DEF = {
     stand: { l: 'STAND', ph: '12', dig: 1, h: 'Stání: STAND a číslo (1 2), nebo písmeno a číslo (A 5).' }
   }
 };
-DEF.taxi.via.h = DEF.taxiA.via.h = 'Pojezdové dráhy, jak zazní: B A 1 = B, A1 – písmeno začne další dráhu, číslice patří k ní. Dvě písmena (TA): T A SPOJIT. HOLD SHORT / CROSS a dráha: 3 3. EXIT a číslo: 1 5.';
+DEF.taxi.via.h = DEF.taxiA.via.h = 'Pojezdové dráhy, jak zazní: B A 1 = B, A1 – písmeno začne další dráhu, číslice patří k ní. Dvě písmena (TA): T A SPOJIT. HOLD SHORT / CROSS a dráha: 3 3. EXIT a číslo: 1 5. Pojmenovaná trasa (VENUS, blue line): čip Trasa… nad klávesnicí.';
 const TYPE_NAME = { atis: 'ATIS (DEP i ARR)', clr: 'Odletová clearance', star: 'Příletová clearance', taxi: 'Taxi – odlet', taxiA: 'Taxi – přílet' };
 const PRESETS = {
   icao: { atis: ['info', 'time', 'app', 'rwy', 'cond', 'tl', 'wind', 'vis', 'rvr', 'wx', 'cld', 'tdp', 'qnh', 'trend'], clr: ['route', 'alt', 'sq', 'freq'], star: ['route', 'app', 'rwy'], taxi: ['rwy', 'hp', 'via'], taxiA: ['via', 'stand'] },
@@ -175,15 +175,26 @@ function fmtTrend(a, live) {
 // taxi route: taxiways in order, HOLD SHORT / CROSS / BACKTRACK with the runway or taxiway they belong to
 const VKW = { HS: 'HOLD SHORT', CROSS: 'CROSS', BKTRK: 'BACKTRACK', EXIT: 'EXIT' };
 const isRwyI = x => /^RWY/.test(x || '');
-function fmtVia(a) {
+// a named taxi route (ROUTE VENUS, BLUE LINE) is one token with a space – a taxiway, runway or HOLD SHORT never has one,
+// and an older version shows it as plain text
+const isNamed = x => / /.test(x || '');
+const RT_MAX = 16;
+const RT_ICON = '<svg class="rt-ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="12.5" r="2"/><circle cx="12.5" cy="3.5" r="2"/><path d="M3.5 10.5V8a3 3 0 0 1 3-3h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+function rtParse(x) { const s = String(x || ''); let m = /^ROUTE ?(.*)$/.exec(s); if (m) return { n: m[1], f: 'R' }; m = /^(.*?) ?LINE$/.exec(s); if (m) return { n: m[1], f: 'L' }; return { n: s.trim(), f: 'R' } }
+const rtMake = (n, f) => f === 'L' ? n + ' LINE' : 'ROUTE ' + n;
+function viaSegs(a) {
   const seg = []; let prev = null;
-  for (const x of (a || [])) {
-    const t = VKW[x] || (isRwyI(x) ? 'RWY ' + x.slice(3) : x);
-    if (prev && (prev === 'HS' || prev === 'CROSS' || prev === 'EXIT' || (prev === 'BKTRK' && isRwyI(x)))) seg[seg.length - 1] += ' ' + t; else seg.push(t);
+  (a || []).forEach((x, i) => {
+    if (isNamed(x)) seg.push({ t: x.trim(), i });
+    else {
+      const t = VKW[x] || (isRwyI(x) ? 'RWY ' + x.slice(3) : x);
+      if (prev && (prev === 'HS' || prev === 'CROSS' || prev === 'EXIT' || (prev === 'BKTRK' && isRwyI(x)))) seg[seg.length - 1].t += ' ' + t; else seg.push({ t });
+    }
     prev = x;
-  }
-  return seg.join(', ').trim();
+  });
+  return seg;
 }
+function fmtVia(a) { return viaSegs(a).map(s => s.t).join(', ').trim() }
 function fmtSlot(k, v, live) {
   switch (k) {
     case 'wind': return fmtWind(v, live); case 'cld': return fmtCld(v, live); case 'vis': return fmtVis(v, live); case 'tdp': return fmtTdp(v, live);
@@ -299,6 +310,11 @@ function apply(f, code) {
     case 'wx': { if (ACT.fresh && k === 'wx') f.v.wx = []; ACT.fresh = false; (k === 'trend' ? f.v.trend : f.v.wx).push(val); break }
     case 'tr': trendKey(f, val); break;
     case 'side': { const r = taxiRwy(f, k); if (r) r.set(r.s === val ? '' : val); ACT.fresh = false; break }
+    case 'rt': { rtEnd(f); focusK(f, 'via'); f.v.via.push(rtMake('', 'R')); ACT.nm = { i: f.v.via.length - 1 }; break }
+    case 'rtk': { if (!isNamed(val)) break; focusK(f, 'via'); const a = f.v.via;
+      if (rtOn(f)) { a[ACT.nm.i] = val; ACT.nm = null } else if (a[a.length - 1] !== val) a.push(val); ACT.fresh = false; break }
+    case 'rtf': if (rtOn(f)) { const a = f.v.via, p = rtParse(a[ACT.nm.i]); a[ACT.nm.i] = rtMake(p.n, val === 'L' ? 'L' : 'R') } break;
+    case 'rtok': rtEnd(f); break;
     case 'chip': f.v[k] = val; ACT.fresh = false; adv(f); break;
     case 'chipj': try { const x = JSON.parse(val); if (Array.isArray(x)) f.v[k] = x } catch (e) { } ACT.fresh = false; break;
     case 'gh': { const g = ghostVal(f, k); if (g) { f.v[k] = g; ACT.fresh = false; adv(f) } break }
@@ -306,7 +322,52 @@ function apply(f, code) {
     case 'clean': { const info = f.v.info; Object.assign(f.v, empty(f.type, f.type === 'clr' ? f.o.des : ''), { info }); ACT.newAtis = null; ACT.s = 0; ACT.fresh = false; adv(f); break }
   }
 }
+// ---------- named taxi route: while it is being typed (ACT.nm) letters and digits make one word ----------
+function rtOn(f) { if (!ACT || !ACT.nm || !isTaxi(f)) return false; const x = f.v.via[ACT.nm.i]; if (x != null && isNamed(x)) return true; ACT.nm = null; return false }
+// the name is finished: an empty one leaves nothing behind
+function rtEnd(f) { if (!rtOn(f)) return; const a = f.v.via, i = ACT.nm.i; if (!rtParse(a[i]).n) a.splice(i, 1); ACT.nm = null }
+function rtType(f, ch) {
+  const a = f.v.via, i = ACT.nm.i, p = rtParse(a[i]);
+  if (p.n.length >= RT_MAX) { HINT = 'Název trasy má nejvýš ' + RT_MAX + ' znaků.'; return }
+  a[i] = rtMake(p.n + ch, p.f);
+}
+// the keypad leaves a field (another field, closed): an empty name is dropped, the field saved
+function rtDrop(p) {
+  if (!p || !p.nm || p.mode) return; const i = p.nm.i; p.nm = null;
+  const f = ctxOf(p.oid, p.key); if (!f || !isTaxi(f)) return; const x = f.v.via[i];
+  if (x != null && isNamed(x) && !rtParse(x).n) { f.v.via.splice(i, 1); save(f.o, f.key, { v: f.v, note: f.st.note, prev: f.prev }) }
+}
+// names used at this airport before (both taxi fields of all OFPs), newest first
+function rtKnown(f) {
+  const apt = aptOf(f.o, f.key), out = [];
+  const list = API.ofps().slice().sort((a, b) => String(b.date || '') + (b.std || '') > String(a.date || '') + (a.std || '') ? 1 : -1);
+  for (const x of list) for (const kk of ['taxiDep', 'taxiArr']) {
+    if (x.ofpId === f.o.ofpId && kk === f.key) continue;
+    if (aptOf(x, kk) !== apt) continue; const raw = x.fill && x.fill['k_' + kk]; if (!raw) continue;
+    let st; try { st = JSON.parse(raw) } catch (e) { continue }
+    const via = st && st.v && st.v.via; if (!Array.isArray(via)) continue;
+    for (const t of via) if (typeof t === 'string' && isNamed(t) && rtParse(t).n && !out.includes(t)) { out.push(t); if (out.length >= 8) return out }
+  }
+  return out;
+}
+// the row above the keypad in VIA: routes known at the airport + "Trasa…"; while a name is typed: ✓, its form and the known names that fit
+function rtChips(f, ch, nm) {
+  const apt = aptOf(f.o, f.key), known = rtKnown(f);
+  const kchip = x => `<button type="button" class="ak-chip rtk" data-ak="rtk:${esc(x)}">${RT_ICON}${esc(x)}</button>`;
+  if (nm) {
+    const cur = f.v.via[ACT.nm.i], p = rtParse(cur);
+    let h = p.n ? `<button type="button" class="ak-chip ok" data-ak="rtok:">✓ ${esc(cur)}<small>pak pojezdové dráhy</small></button>` : '<button type="button" class="ak-chip pre" data-ak="rtok:">Zrušit trasu</button>';
+    h += '<span class="ak-cl">Tvar:</span>' + ['R', 'L'].map(x => `<button type="button" class="ak-chip${p.f === x ? ' on' : ''}" data-ak="rtf:${x}">${x === 'R' ? 'ROUTE …' : '… LINE'}</button>`).join('');
+    const ks = known.filter(x => x !== cur && (!p.n || rtParse(x).n.startsWith(p.n)));
+    if (ks.length) h += `<span class="ak-cl">Na ${esc(apt)}:</span>` + ks.map(kchip).join('');
+    return h;
+  }
+  const ks = known.filter(x => !f.v.via.includes(x));
+  if (ks.length) ch += `<span class="ak-cl">Trasy na ${esc(apt)}:</span>` + ks.map(kchip).join('');
+  return ch + `<button type="button" class="ak-chip q" data-ak="rt:">${RT_ICON}Trasa…<small>VENUS, blue line</small></button>`;
+}
 function backspace(f, k) {
+  if (rtOn(f)) { const a = f.v.via, i = ACT.nm.i, p = rtParse(a[i]); if (p.n) a[i] = rtMake(p.n.slice(0, -1), p.f); else { a.splice(i, 1); ACT.nm = null } return }
   if (ACT.fresh) { clearSlot(f, k); ACT.fresh = false; return }
   const v = f.v;
   if (k === 'cld') { const c = v.cld[v.cld.length - 1]; if (!c) { back1(f); return } if (c.x) c.x = ''; else if (c.h) c.h = c.h.slice(0, -1); else v.cld.pop(); return }
@@ -316,7 +377,7 @@ function backspace(f, k) {
     const order = [c.last || 's'].concat(['d', 'p', 's', 'cc'].filter(w => w !== c.last)); if (!order.some(rm)) back1(f); return;
   }
   if (k === 'wx' || k === 'trend') { if (v[k].length) v[k].pop(); else back1(f); return }
-  if (k === 'via') { const a = v.via, last = a[a.length - 1]; if (!a.length) { back1(f); return } if (VKW[last] || last.length <= 1 || last === 'RWY') a.pop(); else a[a.length - 1] = last.slice(0, -1); return }
+  if (k === 'via') { const a = v.via, last = a[a.length - 1]; if (!a.length) { back1(f); return } if (VKW[last] || isNamed(last) || last.length <= 1 || last === 'RWY') a.pop(); else a[a.length - 1] = last.slice(0, -1); return }
   if (k === 'route' && isDct(v.route)) { v.route = v.route.length > 4 ? v.route.slice(0, -1) : ''; return }
   if (k === 'app') { const p = appParts(v.app); if (!v.app) { back1(f); return } if (p.c) p.c = false; else if (p.x) p.x = ''; else p.b = ''; v.app = appStr(p); return }
   if (k === 'route' && isStr(v.route)) {
@@ -329,6 +390,7 @@ function backspace(f, k) {
 }
 function letter(f, k, L) {
   const v = f.v, fresh = ACT.fresh; ACT.fresh = false;
+  if (rtOn(f)) { rtType(f, L); return }
   if (isTaxi(f)) { taxiLetter(f, k, L, fresh); return }
   if (k === 'info') {
     const others = f.L.some((s, i) => s.k !== 'info' && hasVal(f, i));
@@ -435,6 +497,7 @@ const DIG_HINT = { rwy: 'Dráha je 01 až 36.', wind: 'Směr větru je 000 až 3
 // the slot a digit would go to (fields without digits pass it on)
 function digTarget(f) { if (f.L[ACT.s] && f.L[ACT.s].dig) return ACT.s; return nextDig(f, ACT.s) }
 function digit(f, k, d) {
+  if (rtOn(f)) { if (/^\d$/.test(d)) rtType(f, d); return }
   { const j = digTarget(f); if (j >= 0 && /^\d$/.test(d) && !okDigit(f.v, f.L[j].k, d, j === ACT.s ? ACT.fresh : freshOf(f, j))) { HINT = DIG_HINT[f.L[j].k] || null; return } }
   if (!f.L[ACT.s].dig) { if (d === '/' || d === '-') return; const j = nextDig(f, ACT.s); if (j < 0) return; setSlot(f, j); k = f.L[j].k }
   const v = f.v, fresh = ACT.fresh; ACT.fresh = false;
@@ -519,7 +582,7 @@ function token(f, k, val) {
   if (val === 'HDG') { if (isStr(v.route) && !fresh) { const o = strParse(v.route); if (o.h === null) o.h = ''; v.route = strMake(o) } else v.route = 'HDG'; return }
   if (val === 'SID') { v.route = ''; return }
   if (val === 'DCT') { v.route = 'DCT '; HINT = 'Bod, na který vás pošlou: písmena a číslice (W W 6 7 3).'; return }
-  if (isTaxi(f)) { taxiToken(f, k, val); return }
+  if (isTaxi(f)) { rtEnd(f); taxiToken(f, k, val); return }
   if (f.type !== 'atis') return;
   const inTrend = k === 'trend';
   switch (val) {
@@ -567,6 +630,16 @@ function slotHTML(f, i, s) {
   const wrap = s.k === 'via' || s.k === 'trend' ? ' svwrap' : '';
   let inner = val ? `<span class="sv${wrap}">${esc(val)}</span>` : g ? `<span><span class="gh">${esc(fmtSlot(s.k, g, false))}</span><span class="gtag">${GHOST_TAG[s.ghost][0]}</span></span>` : `<span class="pl">${esc(s.ph)}</span>`;
   if (!val && s.k === 'cld' && f.v.vis === 'CAVOK') inner = '<span class="sv dim">v CAVOK</span>';
+  // a named route is one rounded mark in the field (tap it to change the name), not letters that could be taxiways
+  if (s.k === 'via' && Array.isArray(f.v.via) && f.v.via.some(isNamed)) {
+    const ed = on && ACT.nm ? ACT.nm.i : -1;
+    inner = `<span class="sv${wrap}">` + viaSegs(f.v.via).map(g => {
+      if (g.i == null) return esc(g.t);
+      const p = rtParse(f.v.via[g.i]), cur = g.i === ed, nm = p.n ? esc(p.n) : (cur ? '' : '?');
+      const w = (cur ? nm + '<span class="rt-caret"></span>' : nm);
+      return `<span class="rt${cur ? ' on' : ''}" data-ak-rt="${g.i}">${RT_ICON}${p.f === 'L' ? w + ' LINE' : 'ROUTE ' + w}</span>`;
+    }).join(', ') + '</span>';
+  }
   const last = f.type === 'atis' && f.prev && f.prev.length ? f.prev[f.prev.length - 1] : null;
   const same = !!(last && val && s.k !== 'info' && last.info !== f.v.info && last.v && JSON.stringify(last.v[s.k]) === JSON.stringify(f.v[s.k]));
   if (same) inner = `<span><span class="sv${wrap}">${esc(val)}</span><span class="gtag">= ${esc(last.info)}</span></span>`;
@@ -725,6 +798,9 @@ function renderDock() {
     if (hs.length) ch += `<span class="ak-cl">Dříve na ${esc(aptOf(f.o, f.key))}:</span>` + hs.map(x => `<button type="button" class="ak-chip" data-ak="${Array.isArray(x) ? 'chipj:' + esc(JSON.stringify(x)) : 'chip:' + esc(x)}">${esc(chipLabel(k, x))}</button>`).join('');
   }
   if (ACT.newAtis && f.type === 'atis') ch = `<button type="button" class="ak-chip pre" data-ak="clean:">Celý jiný<small>smazat hodnoty z ${esc(ACT.newAtis)}</small></button>` + ch;
+  const NM = isTaxi(f) && k === 'via' && rtOn(f);
+  if (isTaxi(f) && k === 'via') ch = rtChips(f, ch, NM);
+  if (NM) { d.querySelector('#ak-title').textContent = FIELDS[f.key].title + ' · NÁZEV TRASY'; if (!HINT) hint.textContent = 'Název, jak zazní: V E N U S, i s číslicemi (A A 1). Barevná čára: B L U E a … LINE. Pojezdové dráhy dál po ✓.' }
   d.querySelector('#ak-chips').innerHTML = ch;
   const ctx = d.querySelector('#ak-ctx');
   if (kind === 'abc') {
@@ -749,9 +825,9 @@ function renderDock() {
   else if (kind === 'trend') { ctx.className = 'ak-ctx c5 r5'; ctx.innerHTML = grid(TREND_TOK, ON, 'tr:') }
   else { ctx.className = 'ak-ctx read'; ctx.innerHTML = `<div class="ak-readout"><span class="sl">${esc(s.l)}</span><span class="rv">${esc(fmtSlot(k, f.v[k], true) || '–')}</span></div>` + (k === 'alt' ? `<div class="ak-rrow">${keyBtn('tok:FL', 'FL', 't' + (String(f.v.alt).startsWith('FL') ? ' on' : ''), 'flight level')}</div>` : '') }
   const tdp = k === 'tdp', slash = tdp || k === 'rvr', tj = digTarget(f);
-  const ok = n => tj >= 0 && okDigit(f.v, f.L[tj].k, n, tj === ACT.s ? ACT.fresh : freshOf(f, tj));
+  const ok = n => NM || (tj >= 0 && okDigit(f.v, f.L[tj].k, n, tj === ACT.s ? ACT.fresh : freshOf(f, tj)));
   d.querySelector('#ak-dig').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(n => keyBtn('d:' + n, n, '', null, !ok(n))).join('')
-    + (kind === 'taxi' ? keyBtn('tok:SPOJIT', 'SPOJIT', 't join', 'T A → TA') + keyBtn('d:0', '0', '', null, !ok('0')) + keyBtn('tok:RWY', 'RWY', 't' + (k === 'rwy' ? ' on' : ''), 'runway')
+    + (kind === 'taxi' ? keyBtn('tok:SPOJIT', 'SPOJIT', 't join', 'T A → TA', NM) + keyBtn('d:0', '0', '', null, !ok('0')) + keyBtn('tok:RWY', 'RWY', 't' + (k === 'rwy' ? ' on' : ''), 'runway')
       : keyBtn('d:-', '−', '', null, !tdp) + keyBtn('d:0', '0', '', null, !ok('0')) + keyBtn('d:/', '/', '', null, !slash));
   // Další › says where it goes (the next box), so the order of the ATIS is visible on the key
   const nj = nextIdx(f);
@@ -789,6 +865,7 @@ function openNote(oid, key, tpl) {
   let note = f.st.note.trim(), pos;
   if (tpl) { const pre = note ? note + ', ' : '', t = tpl.replace(/_/g, ''); pos = pre.length + tpl.indexOf('_'); note = pre + t } else pos = note.length;
   const prevAct = ACT && !(ACT.oid === oid && ACT.key === key) ? ACT : null;
+  rtDrop(ACT);
   ACT = { oid, key, s: -1, fresh: false, mode: 'note', pos }; HINT = null;
   save(f.o, key, { v: f.v, note, prev: f.prev });
   leave(prevAct);
@@ -821,6 +898,7 @@ function ensureVisible(id) {
 // the ATIS as it stood when its keypad was opened (complete, this letter) – what the letter archives if fields change before it
 const BASE = {}, LAST_ED = {};
 function open(oid, key, i) {
+  rtDrop(ACT);
   const f = ctxOf(oid, key); if (!f) return;
   // taken when the keypad is opened after a pause (a new broadcast comes minutes later, not while the first one is being typed)
   if (f.type === 'atis') { const bk = oid + '|' + key, v = f.v; if (v.info && f.L.some((s, j) => s.k !== 'info' && hasVal(f, j)) && Date.now() - (LAST_ED[bk] || 0) > 120000) BASE[bk] = JSON.parse(JSON.stringify(v)) }
@@ -829,7 +907,7 @@ function open(oid, key, i) {
   leave(prev);
   refreshField(oid, key); renderDock();
 }
-function close() { const p = ACT; ACT = null; HINT = null; hideDock(); leave(p) }
+function close() { const p = ACT; rtDrop(p); ACT = null; HINT = null; hideDock(); leave(p) }
 // the field the keypad leaves: an unfinished ATC instruction is written, the field shows its new state
 function leave(p) { if (!p) return; if (p.mode === 'num') { numLeave(p); return } if (p.mode === 'atc') { atcCommit(p); atcRefresh(p) } else refreshField(p.oid, p.key) }
 function press(code) {
@@ -841,7 +919,7 @@ function press(code) {
   const f = ctxOf(ACT.oid, ACT.key); if (!f) { close(); return }
   if (ACT.mode === 'note') { notePress(f, code); return }
   if (code === 'done') { close(); return }
-  if (code === 'next') { const j = nextIdx(f); if (j < 0) { close(); return } setSlot(f, j); refreshField(f.o.ofpId, f.key); renderDock(); return }
+  if (code === 'next') { if (rtOn(f)) { rtEnd(f); save(f.o, f.key, { v: f.v, note: f.st.note, prev: f.prev }) } const j = nextIdx(f); if (j < 0) { close(); return } setSlot(f, j); refreshField(f.o.ofpId, f.key); renderDock(); return }
   apply(f, code);
   save(f.o, f.key, { v: f.v, note: f.st.note, prev: f.prev });
   refreshField(f.o.ofpId, f.key); renderDock();
@@ -905,7 +983,7 @@ function atcCommit(p) {
 function atcRefresh(p) { const o = API.ofpOf(p.oid), el = document.getElementById(nbId(p.oid, p.key)); if (o && el && API.noteBtn) el.outerHTML = API.noteBtn(o, p.key, p.wpt, false) }
 function openAtc(oid, key, label, pts, wpt) {
   const o = API.ofpOf(oid); if (!o || o.closed || o.void) return;
-  const p = ACT; ACT = { mode: 'atc', oid, key, label: label || wpt || '', wpt: wpt || label || '', pts: Array.isArray(pts) ? pts : [], cur: '', abc: false }; HINT = null;
+  rtDrop(ACT); const p = ACT; ACT = { mode: 'atc', oid, key, label: label || wpt || '', wpt: wpt || label || '', pts: Array.isArray(pts) ? pts : [], cur: '', abc: false }; HINT = null;
   leave(p); renderDock();
 }
 function atcPress(code) {
@@ -987,6 +1065,7 @@ function openNum(el) {
   if (el.readOnly || el.disabled) return; const c = el.closest('[data-ofp]'), of = el.dataset.of || null, k = of ? null : (el.dataset.k || null), id = of || k ? null : (el.id || null);
   if (of ? !c : !(k || id)) return;
   const p = ACT; if (p && p.mode === 'num' && (of ? p.of === of && p.ofp === c.dataset.ofp : k ? p.k === k : p.id === id)) return;
+  rtDrop(ACT);
   ACT = { mode: 'num', ofp: of ? c.dataset.ofp : null, of, k, id, fresh: !!el.value }; HINT = null; leave(p); numMark(ACT, true); renderDock();
 }
 function numSet(el, v) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })) }
@@ -1066,6 +1145,16 @@ function cfgResult() { const rem = document.getElementById('ak-rem'); if (rem) D
 function bind(api) {
   API = api;
   document.addEventListener('click', e => {
+    // tapping a named route in the field opens it for a change of the name
+    const rt = e.target.closest('[data-ak-rt]'), sl = rt && rt.closest('[data-ak-slot]');
+    if (sl) {
+      let i = +rt.dataset.akRt;
+      if (ACT && ACT.nm && ACT.oid === sl.dataset.akO && ACT.key === sl.dataset.akF && ACT.nm.i < i) { const f0 = ctxOf(ACT.oid, ACT.key); if (f0 && !rtParse(f0.v.via[ACT.nm.i]).n) i-- }
+      open(sl.dataset.akO, sl.dataset.akF, +sl.dataset.akSlot);
+      const f = ACT && ctxOf(ACT.oid, ACT.key);
+      if (f && isTaxi(f) && isNamed(f.v.via[i])) { ACT.nm = { i }; ACT.fresh = false; refreshField(ACT.oid, ACT.key); renderDock() }
+      return;
+    }
     const b = e.target.closest('[data-ak],[data-ak-slot],[data-ak-rem],[data-ak-new],[data-ak-mv],[data-ak-preset]'); if (!b || b.disabled) return;
     if (b.dataset.ak != null) { press(b.dataset.ak); return }
     if (b.dataset.akSlot != null) { open(b.dataset.akO, b.dataset.akF, +b.dataset.akSlot); return }
@@ -1114,6 +1203,6 @@ return {
   // the sheet closes: a keypad for one of its fields goes too
   closeNum: () => { if (ACT && ACT.mode === 'num' && !numEl(ACT)) close() },
   // for tests
-  _: { DEF, PRESETS, presetCfg, sanitize, empty, slotsOf, fmtSlot, outSlot, atomsStr, apply, setSlot, firstEmpty, nextIdx, fmtRoute, okDigit, fmtTrend, fmtVia, atcType, atcBack, atcCommit, atcGuide, atcOrder, noteFreq, fmtFreq, get ACT() { return ACT }, set ACT(x) { ACT = x }, get HINT() { return HINT } }
+  _: { DEF, PRESETS, presetCfg, sanitize, empty, slotsOf, fmtSlot, outSlot, atomsStr, apply, setSlot, firstEmpty, nextIdx, fmtRoute, okDigit, fmtTrend, fmtVia, isNamed, rtParse, atcType, atcBack, atcCommit, atcGuide, atcOrder, noteFreq, fmtFreq, get ACT() { return ACT }, set ACT(x) { ACT = x }, get API() { return API }, get HINT() { return HINT } }
 };
 })();

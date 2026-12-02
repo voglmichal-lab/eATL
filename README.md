@@ -10,6 +10,7 @@ na iPadu se přidá na plochu a funguje i bez signálu. Data se synchronizují p
 ### 1. Supabase – databáze a přihlášení
 1. [supabase.com](https://supabase.com) → **New project**, region **Frankfurt (eu-central-1)**.
 2. **SQL Editor → New query** → vložte celý obsah `supabase/schema.sql` → **Run**.
+   Pak stejně **`supabase/photos.sql`** (úložiště fotek CRS).
 3. **Authentication → Sign In / Providers**: vypněte **Allow new users to sign up**
    (účty zakládáte jen vy).
 4. **Authentication → Users → Add user**: e-mail + heslo, zaškrtněte *Auto Confirm User*.
@@ -199,9 +200,18 @@ vidí všechny posádky (záložka *Doba služby*), **pilot vidí svou službu**
   Na stránce ATL je pak v „Uvolnění do provozu na této stránce“, u letu značka *CRS ✓* a v tabulce závad i se závadou.
 - V záložce Uvolnění jde každou položku rozkliknout: detail CRS (WO, let, TTAF/cykly, organizace, kdo podepsal
   a s jakou licencí, kdo připravil), u závady odstranění a odklad, u uzemnění důvod a kdy skončilo.
+- **Foto CRS** (od 0.7.35): k CRS i k odstranění závady jde přiložit fotky papírového CRS / pracovního příkazu
+  (*Vyfotit / přidat foto*, nejvýš 8). Provedené úkony pak není nutné vypisovat – u odstranění závady se bez textu
+  zapíše „Viz foto CRS“. Fotka se v zařízení zmenší (delší strana 2200 px, JPEG, bez EXIF/GPS), dostane otisk
+  SHA-256, který je v podepsaném záznamu, a odešle se do soukromého úložiště Supabase „photos“ (jen přidat a číst –
+  nejde přepsat ani smazat). Bez signálu čeká v zařízení; stav je v okně Synchronizace („Fotky k odeslání“).
+  Ostatní zařízení si fotku stáhnou při zobrazení (fotky z posledních 45 dní předem) a otisk zkontrolují –
+  nesouhlasí-li, fotka je označená *Otisk nesouhlasí*. Fotka přidaná do formuláře, který se nepodepsal, se zahodí.
+  Jednorázově je potřeba v Supabase spustit `supabase/photos.sql`.
 
 ## Záloha a export databáze
 - Správa → *Stáhnout úplnou zálohu (JSON)* – celý log podpisů z tohoto zařízení.
+  Fotky CRS v záloze nejsou (jen jejich otisky) – jsou v Supabase → Storage → photos.
 - Stejnou zálohu přímo z databáze: Supabase → SQL Editor → obsah `supabase/export.sql` → Run → výslednou buňku
   uložit jako `.json`. Jen čte, nic nemění.
 - *Obnovit ze zálohy* je ve Správě a u prázdné databáze i na stránce Úvodní nastavení.
@@ -280,6 +290,13 @@ na vlastní klávesnici eTechLogu místo klávesnice iPadu. Ťuknutím na polí�
 - **EXIT** a číslo (nebo označení): M EXIT 1 5 B D = `M, EXIT 15, B, D`.
 - Do OFP: `RWY 26 · HP A1 · VIA B, A2, HOLD SHORT RWY 33`, na příletu `VIA B2, A · STAND 12`. Dříve použité trasy
   na letišti se nabízejí z ostatních OFP.
+- **Pojmenovaná trasa** (od 0.7.36) – „follow taxi route VENUS“, NEPTUN, AA1, blue / orange line: v řádku nad klávesnicí
+  u VIA čip **Trasa…**. Písmena a číslice se pak skládají do jednoho názvu (V E N U S = `ROUTE VENUS`, A A 1 = `ROUTE AA1`),
+  nerozpadnou se na pojezdové dráhy. Tvar **ROUTE …** / **… LINE** (B L U E + … LINE = `BLUE LINE`). Název ukončí ✓,
+  *Další ›* nebo HOLD SHORT / CROSS / EXIT / RWY. V poli je trasa jedna oblá značka s ikonou trasy – ⌫ ji smaže celou,
+  ťuknutím na ni jde název opravit. Trasy použité na letišti (TAXI DEP i ARR ze všech OFP) se příště nabízejí jako čip
+  *Trasy na EBOS:* – stačí jedno ťuknutí; při psaní názvu se nabídnou ty, které začínají stejně. Do OFP a PDF:
+  `VIA ROUTE VENUS, HOLD SHORT RWY 30`, `VIA B, BLUE LINE`. Starší verze trasu zobrazí jako text.
 
 ## Ovládání na iPadu
 - **ATO jen minutami.** U bodů trati stačí napsat minuty jako na papíře: „40“ → 10:40. Hodinu doplní aplikace podle
@@ -388,3 +405,6 @@ V OFP tlačítko **PDF / tisk** – vytvoří PDF přímo v iPadu (i bez signál
 | `i18n.js`, `lang-en.js` | angličtina: překladová vrstva a anglické texty |
 | `tools/i18n-check.js` | kontrola chybějících překladů (jen pro vývoj, aplikace ho nenačítá) |
 | `supabase/schema.sql` | databáze, pravidla přístupu a živá synchronizace |
+| `photo.js` | foto CRS: zmenšení, otisk, offline fronta, odeslání a prohlížeč |
+| `supabase/photos.sql` | úložiště fotek CRS (jen přidat a číst) |
+| `supabase/export.sql` | úplná záloha přímo z databáze (jen čte) |

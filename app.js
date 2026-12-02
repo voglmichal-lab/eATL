@@ -331,6 +331,7 @@ function offlineNote(){
   if(net.skew)return `<div class="warnline warn wrap"><b>Hodiny tohoto zařízení jdou o ${Math.abs(net.skew)} min ${net.skew>0?'napřed':'pozadu'}.</b> Časy podpisů a pořadí záznamů by byly chybně. Zapněte v nastavení zařízení automatické nastavení data a času.</div>`;
   if(!self.ETL_ATIS)return `<div class="warnline warn wrap"><b>Neúplná aktualizace.</b> Chybí soubor atis.js (zápis ATIS a clearance). Nahrajte na server všechny soubory z posledního zipu.</div>`;
   if(!self.ETL_I18N||!self.ETL_EN)return `<div class="warnline warn wrap"><b>Neúplná aktualizace.</b> Chybí soubor i18n.js nebo lang-en.js (angličtina). Nahrajte na server všechny soubory z posledního zipu.</div>`;
+  if(!self.ETL_PHOTO)return `<div class="warnline warn wrap"><b>Neúplná aktualizace.</b> Chybí soubor photo.js (foto CRS). Nahrajte na server všechny soubory z posledního zipu.</div>`;
   if(!self.ETL_FTL)return `<div class="warnline warn wrap"><b>Neúplná aktualizace.</b> Chybí soubor ftl.js (výpočet doby služby). Nahrajte na server všechny soubory z posledního zipu.</div>`;
   const cm=cssMismatch();if(cm)return `<div class="warnline warn wrap"><b>Neúplná aktualizace.</b> Vzhled (app.css) je z verze ${esc(cm)}, aplikace z verze ${esc(window.ETL_VERSION||'')}. Nahrajte na server všechny soubory z posledního zipu.</div>`;
   if(isIOS&&!standalone())return `<div class="warnline warn wrap"><b>Otevřeno v Safari.</b> Bez signálu se spustí jen aplikace z ikony na ploše: Sdílet → Přidat na plochu a dál otevírejte jen ikonu.</div>`;
@@ -372,6 +373,7 @@ async function pull(){
       merge(data||[]);if(!data||data.length<PAGE)break;
     }
     net.loaded=true;net.state='live';net.err=null;net.last=Date.now();store.set('etl.last',net.last);
+    if(PH()){PH().retry();PH().upload();PH().prefetch(recentPhotos())}
   }catch(e){net.err=e&&e.code==='timeout'?'Server není dostupný.':sbErr(e);net.state=/vypršelo/.test(net.err)?'auth':navigator.onLine===false||/není dostupný/.test(net.err)?'nosignal':'error'}
   finally{net.pulling=false;softRender()}
 }
@@ -394,7 +396,7 @@ async function flush(){
     }
     if(REJ.size)net.err=`Server odmítl ${REJ.size} záznam${REJ.size>1?'ů':''}: ${net.rej||''}`;
   }catch(e){net.err=e&&e.code==='timeout'?'Server neodpověděl včas.':sbErr(e);if(/vypršelo/.test(net.err))net.state='auth'}
-  finally{net.flushing=false;refreshOut();softRender()}
+  finally{net.flushing=false;refreshOut();softRender();if(PH())PH().upload()}
 }
 // the order of records and the times of signatures come from the clock of the device: compare it with the server
 // (Date header of a small request) at start and then hourly, and say so when it is more than two minutes off
@@ -405,6 +407,12 @@ async function checkClock(){
     const skew=Math.round(((t0+t1)/2-srv)/60000);const was=net.skew||0;net.skew=Math.abs(skew)>=2?skew:0;if(was!==net.skew)softRender()}catch(e){}
 }
 setTimeout(checkClock,5000);setInterval(checkClock,3600e3);
+// photos of releases from the last 45 days, newest first – fetched ahead so they open without signal
+function recentPhotos(){if(!S)return [];const cut=new Date(Date.now()-45*864e5).toISOString();const out=[];
+  for(const c of S.crs)if(c.at>=cut&&c.photos)out.push(...c.photos.map(p=>({id:p.id,sha:p.sha,at:c.at})));
+  for(const d of Object.values(S.defects))if(d.rect&&d.rect.at>=cut&&d.rect.photos)out.push(...d.rect.photos.map(p=>({id:p.id,sha:p.sha,at:d.rect.at})));
+  for(const x of Object.values(S.preps))if(!x.used&&!x.dropped&&x.photos)out.push(...x.photos.map(p=>({id:p.id,sha:p.sha,at:x.at})));
+  return out.sort((a,b)=>a.at<b.at?1:-1)}
 function resume(){if(!db)return;if(net.state==='nosignal'||!sbChan)ensureSession();else if(net.state!=='auth'){pull();flush()}}
 window.addEventListener('online',()=>{renderPill();resume()});
 window.addEventListener('offline',renderPill);
@@ -437,6 +445,7 @@ function syncInfo(){
   if(net.state==='connecting')return {cls:'busy',t:'Připojuji…'};
   if(net.state==='stale')return {cls:'caution',t:'Server neodpovídá'+q};
   if(n)return {cls:'caution',t:n+' čeká na odeslání'};
+  const ps=PH()&&PH().status();if(ps&&ps.pend)return ps.err&&!ps.sending?{cls:'warn',t:`Fotky neodeslány · ${ps.pend}`}:{cls:'busy',t:`Odesílám fotky · ${ps.pend}`};
   return {cls:'ok',t:'Synchronizováno'+(net.last?' '+fmtClock(net.last):'')};
 }
 function renderPill(){const el=document.getElementById('syncpill');if(!el)return;const s=syncInfo();const h=`<span class="dot ${s.cls}"></span><span>${esc(s.t)}</span>`;if(el.innerHTML!==h){el.innerHTML=h;el.title=s.t}}
@@ -464,6 +473,7 @@ const can={
 
 /* ---------- render ---------- */
 const ICON={
+  camera:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
   doc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 17v-6"/><path d="m9 14 3-3 3 3"/></svg>',
   cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
   sun:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
@@ -772,8 +782,8 @@ function viewLog(ac,u){
     <section class="sheet-sec"><span class="label">Prohlídky ${fmtDate(pg.date)}</span>
       ${dailies.length?`<div class="list">${dailies.map(d=>`<div class="line-item${d.insId?' tap" data-act="svc-detail" data-id="'+esc(d.insId)+'" role="button" tabindex="0':''}"><span class="ann ${d.insId&&svcOpenFlags(d).length?'caution':'ok'}">${esc(DLAB(d.kind))}${preSecLeg(ac,d)?' + security search':''}</span><span>${esc(d.name)}</span><span class="mono muted">${d.time||preSecLeg(ac,d)?fmtDate(d.date)+' '+esc(dailyHM(ac,d))+'Z':fmtTs(d.at)}</span>${d.tyres?`<span class="muted">Pneu N/L/P ${esc(d.tyres)} psi</span>`:''}${d.oil?`<span class="muted">Olej ${esc(d.oil)}</span>`:''}${d.brakes?'<span class="muted">Brzdy OK</span>':''}${d.notes?`<span>${esc(d.notes)}</span>`:''}</div>`).join('')}</div>`:`<p class="muted">Na tento den není podepsaná žádná prohlídka.</p>`}
     </section>
-    ${(()=>{const cr=pg.legs.flatMap(l=>crsOf(l).map(c=>({at:c.at,html:`<div class="line-item tap" data-act="crs-detail" data-id="crs|${esc(c.crsId)}" role="button" tabindex="0"><span class="ann ok">CRS</span><span>po letu ${l.idx} ${esc(l.from)} → ${esc(l.to)}</span><span>${esc(crsTitle(c))}${c.wo?' · WO '+esc(c.wo):''}</span><span class="muted">${esc(c.name)} · ${esc(c.licence||'')} · ${fmtTs(c.at)}</span></div>`})).concat(
-      rectOf(l).map(d=>({at:d.rect.at,html:`<div class="line-item tap" data-act="crs-detail" data-id="rect|${esc(d.defId)}" role="button" tabindex="0"><span class="ann ok">CRS k závadě</span><span>po letu ${l.idx} ${esc(l.from)} → ${esc(l.to)}</span><span>${esc(d.no)} – ${esc(d.text)}${d.rect.wo?' · WO '+esc(d.rect.wo):''}</span><span class="muted">${esc(d.rect.name)} · ${esc(d.rect.licence||'')} · ${fmtTs(d.rect.at)}</span></div>`})))).sort((a,b)=>a.at<b.at?-1:1);
+    ${(()=>{const cr=pg.legs.flatMap(l=>crsOf(l).map(c=>({at:c.at,html:`<div class="line-item tap" data-act="crs-detail" data-id="crs|${esc(c.crsId)}" role="button" tabindex="0"><span class="ann ok">CRS</span><span>po letu ${l.idx} ${esc(l.from)} → ${esc(l.to)}</span><span>${esc(crsTitle(c))}${c.wo?' · WO '+esc(c.wo):''} ${phBadge(c.photos)}</span><span class="muted">${esc(c.name)} · ${esc(c.licence||'')} · ${fmtTs(c.at)}</span></div>`})).concat(
+      rectOf(l).map(d=>({at:d.rect.at,html:`<div class="line-item tap" data-act="crs-detail" data-id="rect|${esc(d.defId)}" role="button" tabindex="0"><span class="ann ok">CRS k závadě</span><span>po letu ${l.idx} ${esc(l.from)} → ${esc(l.to)}</span><span>${esc(d.no)} – ${esc(d.text)}${d.rect.wo?' · WO '+esc(d.rect.wo):''} ${phBadge(d.rect.photos)}</span><span class="muted">${esc(d.rect.name)} · ${esc(d.rect.licence||'')} · ${fmtTs(d.rect.at)}</span></div>`})))).sort((a,b)=>a.at<b.at?-1:1);
       return `<section class="sheet-sec"><span class="label">Uvolnění do provozu na této stránce</span>${cr.length?`<div class="list">${cr.map(x=>x.html).join('')}</div>`:'<p class="muted">Na této stránce zatím žádné CRS.</p>'}</section>`})()}
     <section class="sheet-sec"><span class="label">Závady a jejich odstranění</span>
       ${pageDefs.length?`<div class="scroll-x"><table class="plain defrect"><thead><tr><th>Let</th><th>Závada</th><th>Odstranění závady / odklad</th></tr></thead><tbody>${pageDefs.map(d=>defRectRow(d,pg)).join('')}</tbody></table></div>`:`<p class="muted">NIL – žádné závady.</p>`}
@@ -787,7 +797,7 @@ function defRectRow(d,pg){
   const rl=d.rect&&pg.legs.find(x=>x.legId===d.rect.atLeg);
   const df=d.deferral,r=d.rect;
   const defTxt=df?`<div class="${r?'muted':''}"><b>Odloženo dle MEL ${esc(df.melItem||'')} kat. ${esc(df.cat||'')}</b> – platí do ${fmtDate(df.due)}${df.procO||df.procM?` · ${df.procO?'(O)':''}${df.procM?' (M)':''} provedeno`:''}${df.rem?`<br>${esc(df.rem)}`:''}<br><small>${esc(df.name)} · ${fmtTs(df.at)}</small></div>`:'';
-  const rectTxt=r?`<div><b>${esc(r.action)}</b><br><span class="mono">ATA ${esc(r.ata||'–')} · WO ${esc(r.wo||'–')}</span><br><small>CRS ${esc(r.name)} (${esc(r.licence||'–')}) · ${fmtTs(r.at)} · TTAF ${hm(r.acAir)} / ${esc(r.acCyc)} cyklů${rl?` · po letu ${rl.idx}`:d.rectRef?` · po letu str. ${esc(d.rectRef)}`:''}</small></div>`:'';
+  const rectTxt=r?`<div><b>${esc(r.action)}</b> ${phBadge(r.photos)}<br><span class="mono">ATA ${esc(r.ata||'–')} · WO ${esc(r.wo||'–')}</span><br><small>CRS ${esc(r.name)} (${esc(r.licence||'–')}) · ${fmtTs(r.at)} · TTAF ${hm(r.acAir)} / ${esc(r.acCyc)} cyklů${rl?` · po letu ${rl.idx}`:d.rectRef?` · po letu str. ${esc(d.rectRef)}`:''}</small></div>`:'';
   const right=defTxt+rectTxt||`<span class="ann warn">Otevřená</span> <span class="muted">čeká na odstranění nebo odklad</span>`;
   return `<tr class="${st}"><td class="mono dr-where">${where}<br><span class="muted dr-no">${esc(d.no)}</span></td>
     <td class="dr-def" data-l="Závada">${esc(d.text)}<br><small class="muted">${d.ata?'ATA '+esc(d.ata)+' · ':''}${esc(d.reported.name)} · ${fmtTs(d.reported.at)}</small></td>
@@ -800,7 +810,7 @@ function defectCard(d,u,ac){
   let extra='';
   if(d.deferral){const left=d.deferral.due?daysBetween(todayISO(),d.deferral.due):null;
     extra+=`<div class="box"><b>MEL ${esc(d.deferral.melItem)} · kategorie ${esc(d.deferral.cat)}</b><span>Platí do ${fmtDate(d.deferral.due)}${left!=null?(left<0?` – <b style="color:var(--warn)">prošlé o ${-left} d</b>`:` – zbývá ${left} d`):''}</span><span class="muted">${[d.deferral.procO?'(O) provedeno':'',d.deferral.procM?'(M) provedeno':'',d.deferral.placard?'štítek INOP umístěn':''].filter(Boolean).join(' · ')}${d.deferral.rem?' · '+esc(d.deferral.rem):''}</span><span class="muted">Odložil ${esc(d.deferral.name)}, ${fmtTs(d.deferral.at)}</span></div>`}
-  if(d.rect)extra+=`<div class="box"><b>Odstranění · ATA ${esc(d.rect.ata||'–')} · WO ${esc(d.rect.wo||'–')}</b><span>${esc(d.rect.action)}</span>${d.rect.parts?`<span class="muted">Díly: ${esc(d.rect.parts)}</span>`:''}<span class="muted">CRS: ${esc(d.rect.name)} (${esc(d.rect.licence||'–')}) · ${fmtTs(d.rect.at)} · TTAF ${hm(d.rect.acAir)} / ${esc(d.rect.acCyc)} cyklů</span><span class="muted">${d.rectRef?'Přiřazeno k letu – str. '+esc(d.rectRef):'Nepřiřazeno k letu'}</span></div>`;
+  if(d.rect)extra+=`<div class="box"><b>Odstranění · ATA ${esc(d.rect.ata||'–')} · WO ${esc(d.rect.wo||'–')}</b><span>${esc(d.rect.action)}</span>${phThumbs(d.rect.photos,{small:true})}${d.rect.parts?`<span class="muted">Díly: ${esc(d.rect.parts)}</span>`:''}<span class="muted">CRS: ${esc(d.rect.name)} (${esc(d.rect.licence||'–')}) · ${fmtTs(d.rect.at)} · TTAF ${hm(d.rect.acAir)} / ${esc(d.rect.acCyc)} cyklů</span><span class="muted">${d.rectRef?'Přiřazeno k letu – str. '+esc(d.rectRef):'Nepřiřazeno k letu'}</span></div>`;
   const btns=[];
   if(st==='open'&&can.defer(u))btns.push(`<button class="btn sm" data-act="defer-form" data-id="${esc(d.defId)}">Odložit dle MEL</button>`);
   const pr=st!=='closed'?prepFor(d.defId):null;
@@ -831,9 +841,9 @@ function viewCrs(ac,u){
   ac.defects.filter(d=>d.rect).forEach(d=>items.push({at:d.rect.at,kind:'rect',c:d}));
   items.sort((a,b)=>a.at<b.at?1:-1);
   const row=it=>{
-    if(it.kind==='crs')return `<div class="defect closed tap" data-act="crs-detail" data-id="crs|${esc(it.c.crsId)}" role="button" tabindex="0"><div class="stripe"></div><div class="body"><div class="top-row">${delLink('crs:'+it.c.crsId,'Smazat',true)}<span class="ann ok">CRS</span><span class="mono">WO ${esc(it.c.wo||'–')}</span><span class="muted mono">${fmtTs(it.at)}</span></div><p class="txt">${esc(crsTitle(it.c))}</p>${(()=>{const L=it.c.legId&&S.legs[it.c.legId];return L?`<p class="meta">Po letu ${esc(L.page)}/${L.idx} · ${fmtDate(L.date)} · ${esc(L.from)} → ${esc(L.to)}</p>`:'<p class="meta">Nepřiřazeno k letu</p>'})()}${it.c.wo?'<p class="meta">Rozsah a dílčí podpisy viz workpack '+esc(it.c.wo)+'</p>':''}<p class="meta">${esc(it.c.name)} · ${esc(it.c.licence||'–')} · ${esc(it.c.org||'')} · TTAF ${hm(it.c.acAir)} / ${esc(it.c.acCyc)} cyklů</p></div></div>`;
+    if(it.kind==='crs')return `<div class="defect closed tap" data-act="crs-detail" data-id="crs|${esc(it.c.crsId)}" role="button" tabindex="0"><div class="stripe"></div><div class="body"><div class="top-row">${delLink('crs:'+it.c.crsId,'Smazat',true)}<span class="ann ok">CRS</span><span class="mono">WO ${esc(it.c.wo||'–')}</span><span class="muted mono">${fmtTs(it.at)}</span>${phBadge(it.c.photos)}</div><p class="txt">${esc(crsTitle(it.c))}</p>${(()=>{const L=it.c.legId&&S.legs[it.c.legId];return L?`<p class="meta">Po letu ${esc(L.page)}/${L.idx} · ${fmtDate(L.date)} · ${esc(L.from)} → ${esc(L.to)}</p>`:'<p class="meta">Nepřiřazeno k letu</p>'})()}${it.c.wo?'<p class="meta">Rozsah a dílčí podpisy viz workpack '+esc(it.c.wo)+'</p>':''}<p class="meta">${esc(it.c.name)} · ${esc(it.c.licence||'–')} · ${esc(it.c.org||'')} · TTAF ${hm(it.c.acAir)} / ${esc(it.c.acCyc)} cyklů</p></div></div>`;
     if(it.kind==='ground')return `<div class="defect open tap" data-act="crs-detail" data-id="ground|${esc(it.c.ev)}" role="button" tabindex="0"><div class="stripe"></div><div class="body"><div class="top-row">${delLink('ev:'+it.c.ev,'Smazat',true)}<span class="ann warn">Uzemněno</span><span class="muted mono">${fmtTs(it.at)}</span></div><p class="txt">${esc(it.c.reason)}</p><p class="meta">${esc(it.c.name)}${it.c.wo?' · WO '+esc(it.c.wo):''}</p></div></div>`;
-    return `<div class="defect closed tap" data-act="crs-detail" data-id="rect|${esc(it.c.defId)}" role="button" tabindex="0"><div class="stripe"></div><div class="body"><div class="top-row">${delLink('ev:'+it.c.rect.ev,'Smazat odstranění',true)}<span class="ann ok">CRS k závadě</span><span class="mono">${esc(it.c.no)}</span><span class="muted mono">${fmtTs(it.at)}</span></div><p class="txt">${esc(it.c.text)}</p><p class="meta">${esc(it.c.rect.action)} · ${esc(it.c.rect.name)} (${esc(it.c.rect.licence||'–')})</p>${(()=>{const L=it.c.rect.atLeg&&S.legs[it.c.rect.atLeg];return L?`<p class="meta">Po letu ${esc(L.page)}/${L.idx} · ${fmtDate(L.date)} · ${esc(L.from)} → ${esc(L.to)}</p>`:'<p class="meta">Nepřiřazeno k letu</p>'})()}</div></div>`;
+    return `<div class="defect closed tap" data-act="crs-detail" data-id="rect|${esc(it.c.defId)}" role="button" tabindex="0"><div class="stripe"></div><div class="body"><div class="top-row">${delLink('ev:'+it.c.rect.ev,'Smazat odstranění',true)}<span class="ann ok">CRS k závadě</span><span class="mono">${esc(it.c.no)}</span><span class="muted mono">${fmtTs(it.at)}</span>${phBadge(it.c.rect.photos)}</div><p class="txt">${esc(it.c.text)}</p><p class="meta">${esc(it.c.rect.action)} · ${esc(it.c.rect.name)} (${esc(it.c.rect.licence||'–')})</p>${(()=>{const L=it.c.rect.atLeg&&S.legs[it.c.rect.atLeg];return L?`<p class="meta">Po letu ${esc(L.page)}/${L.idx} · ${fmtDate(L.date)} · ${esc(L.from)} → ${esc(L.to)}</p>`:'<p class="meta">Nepřiřazeno k letu</p>'})()}</div></div>`;
   };
   return prepPanel(ac,u)+`<div class="panel"><div class="panel-head"><div><p class="label">Aktuální stav</p><h2>${esc(ac.reg)} · <span class="ann ${ac.status}">${STATUS_LABEL[ac.status]}</span></h2></div>${can.prepCrs(u)?`<button class="btn primary" data-act="crs-form">${ICON.check}${can.crs(u)?'Vydat CRS':'Připravit CRS'}</button>`:''}</div>
   <p class="muted">${ac.lastCrs?`Poslední samostatné CRS ${fmtTs(ac.lastCrs.at)} – ${esc(ac.lastCrs.name)}, WO ${esc(ac.lastCrs.wo||'–')}.`:'Zatím žádné samostatné CRS.'} Otevřené závady se uzavírají přes „Odstranit a uvolnit“ v záložce Závady, uzemnění ruší vydání CRS.</p></div>
@@ -1311,6 +1321,8 @@ function ofpParse(pages){
     if((r=m(/DES:\s*([A-Z]{4})\s+(.*?)\s+-?\d+\s*ft\s+STA\s+(\d{2}:\d{2})/))){o.des=r[1];o.desName=r[2].trim();o.sta=r[3]}
     if((r=m(/ALTN:\s*([A-Z]{4})\s+(.*?)\s+([-\u00ad\u2212]?\d+)\s*ft(?:\s+ETA\s+(\d{2}:\d{2}))?/))){o.altn=r[1];o.altnName=r[2].trim();o.altnElev=num(r[3].replace(/[\u00ad\u2212]/,'-'));if(r[4])o.altnEta=r[4]}
     if((r=m(/ALTN2:\s*([A-Z]{4})\s+(.*?)\s+([-\u00ad\u2212]?\d+)\s*ft(?:\s+ETA\s+(\d{2}:\d{2}))?/))){o.altn2=r[1];o.altn2Name=r[2].trim();o.altn2Elev=num(r[3].replace(/[\u00ad\u2212]/,'-'));if(r[4])o.altn2Eta=r[4]}
+    if((r=m(/TOF:\s*([A-Z]{4})\s+(.*?)\s+[-\u00ad\u2212]?\d+\s*ft/))){o.tof=r[1];o.tofName=r[2].trim()}
+    if((r=m(/ERA:\s*([A-Z]{4})\s+(.*?)\s+[-\u00ad\u2212]?\d+\s*ft/))){o.era=r[1];o.eraName=r[2].trim()}
     if((r=m(/DISTANCE:\s*(\d+)\s*NM/)))o.dist=num(r[1]);
     if((r=m(/MAX FL:\s*(\d+)/)))o.maxFl=num(r[1]);
     if((r=m(/WIND COMP:\s*(\d+)\s*KTS\s*(TAIL|HEAD)/)))o.wind=(r[2]==='HEAD'?'-':'+')+r[1]+' kt';
@@ -1713,7 +1725,7 @@ function viewOfp(o,u){
       <p class="muted" style="font-size:.86rem">Plán: ramp EST ${fmtN(f.rampEst)} lbs · MREQ ${fmtN(f.rampMreq)} lbs. Údaje jde upravit až do uzavření letu, do ATL se zapíšou při uzavření.</p>
       ${ofpOilFields(o,LK)}`;
   return `<div class="ofp" data-keep data-ofp="${esc(o.ofpId)}">
-  <div class="panel"><div class="panel-head"><div><p class="label">OFP ${esc(o.ofpId)} · ${esc(o.reg)} ${esc(o.type||'')}</p><h2 class="mono">${esc(o.flt)} · ${esc(o.dep)} → ${esc(o.des)}</h2><p class="muted">${ofpDateTxt(o)} · STD ${esc(o.std)}Z · STA ${esc(o.sta||'')}Z · ALTN ${esc(o.altn||'–')}${o.altn2?' / '+esc(o.altn2):''} · CMD ${esc(o.cmd||'–')}</p></div>
+  <div class="panel"><div class="panel-head"><div><p class="label">OFP ${esc(o.ofpId)} · ${esc(o.reg)} ${esc(o.type||'')}</p><h2 class="mono">${esc(o.flt)} · ${esc(o.dep)} → ${esc(o.des)}</h2><p class="muted">${ofpDateTxt(o)} · STD ${esc(o.std)}Z · STA ${esc(o.sta||'')}Z · ALTN ${esc(o.altn||'–')}${o.altn2?' / '+esc(o.altn2):''}${ofpTof(o)?' · T/O ALTN '+esc(ofpTof(o)):''}${o.era?' · ERA '+esc(o.era):''} · CMD ${esc(o.cmd||'–')}</p></div>
     <div class="chips"><span class="ann ${sc}">${st}</span>${o.signed?`<span class="ann ok">OFP podepsal ${esc(o.signed.name)} ${hmOfIso(o.signed.at)}Z</span>`:''}<button type="button" class="btn sm" data-act="ofp-pdf" data-id="${esc(o.ofpId)}">PDF / tisk</button></div></div>
   </div>
   ${ofpSecPanel(o,u)}
@@ -1730,7 +1742,7 @@ function viewOfp(o,u){
       <div class="ob-t"><span>Vzdálenost</span><b class="mono">${fmtN(o.dist)}<small> NM</small></b></div>
       <div class="ob-t"><span>PAX / POB</span><b class="mono">${esc(o.totPax??'–')} / ${esc(o.pob??'–')}</b>${o.pax?`<em class="mono" title="muži / ženy / děti / kojenci">M ${o.pax.m} · F ${o.pax.f} · C ${o.pax.c} · I ${o.pax.i}</em>`:''}</div>
     </div>
-    ${ofpAltnBlock(o)}
+    ${ofpAltnBlock(o,LK)}
     <div class="two">
       <div><p class="label">Plán letu</p><dl class="kvgrid"><dt>PAX M/F/C/I</dt><dd class="mono" title="muži / ženy / děti / kojenci">${o.pax?`${o.pax.m}/${o.pax.f}/${o.pax.c}/${o.pax.i} · ${esc(o.totPax??'')} PAX`:`${esc(o.totPax??'–')} PAX`}</dd><dt>POB</dt><dd class="mono">${esc(o.pob??'–')}</dd><dt>Cargo</dt><dd class="mono">${fmtN(o.cargo)} lb</dd><dt>Druh</dt><dd>${esc(o.ops||'')}</dd></dl>
         <p class="label" style="margin-top:6px">ATC route</p><p class="mono" style="font-size:.84rem;overflow-wrap:anywhere">${esc(o.route||'')}</p></div>
@@ -1825,7 +1837,7 @@ async function ofpPdf(o){
   const st=o.void?['ZRUŠENO',C.warn]:o.closed?['UZAVŘENO',C.ok]:l&&l.state==='closed'?['LET UZAVŘEN, OFP NEUZAVŘENO',C.caut]:['ROZPRACOVÁNO',C.caut];
   TR(st[0],PW-M,y+2,'bs',10,st[1]);y-=16;
   const dTxt=l&&l.date&&l.date!==o.date?`${fmtDate(l.date)} (plán ${fmtDate(o.date)})`:fmtDate(o.date);
-  T(`${dTxt}  ·  STD ${o.std||'–'}Z  ·  STA ${o.sta||'–'}Z  ·  ${o.reg||''} ${o.type||''}  ·  ALTN ${o.altn||'–'}${o.altn2?' / '+o.altn2:''}  ·  OFP ${o.ofpId}`,M,y,'m',8.5);y-=12;
+  T(`${dTxt}  ·  STD ${o.std||'–'}Z  ·  STA ${o.sta||'–'}Z  ·  ${o.reg||''} ${o.type||''}  ·  ALTN ${o.altn||'–'}${o.altn2?' / '+o.altn2:''}${ofpTof(o)?'  ·  T/O ALTN '+ofpTof(o):''}${o.era?'  ·  ERA '+o.era:''}  ·  OFP ${o.ofpId}`,M,y,'m',8.5);y-=12;
   const cr=ofpCrew(o);
   T(`PIC ${cr.picN||'–'}  ·  SIC ${cr.sicN||'–'}  ·  Palubní průvodčí ${cr.caN||'–'}  ·  CMD v OFP ${o.cmd||'–'}`,M,y,'b',9);y-=8;HL(y,M,PW-M,C.ink,1);y-=4;
   // --- plan and fuel ---
@@ -1983,10 +1995,11 @@ function ofpCrew(o){const l=o.leg;const g=!o.closed&&!l&&mode()==='crew'?crewGue
   return {pic,sic,sicTxt,ca,caTxt,picN:nm(pic),sicN:sic?nm(sic):(sicTxt?sicTxt+' (ověřit)':''),caN:ca?nm(ca):caTxt,guess:!ofpVal(o,'c_pic')&&!l&&g?g.src:''}}
 // alternates from the OFP: header (ALTN / ALTN2: name, ETA; the elevation is not shown – a minus sign is lost in the PDF text) + list of alternates (distance, FL, time, fuel,
 // MORA, track, route) + sunrise/sunset. An OFP uploaded before 0.7.13 has only ICAO, distance, FL, time and fuel.
-function ofpAltnBlock(o){
+// take-off alternate: what the crew wrote on the OFP (also "none" = empty), else the OFP's TOF line
+function ofpTof(o){const d=UI.ofpDirty&&UI.ofpDirty.id===o.ofpId?UI.ofpDirty.data:{};if('tof' in d)return String(d.tof||'');if(o.fill&&o.fill.tof!=null)return String(o.fill.tof);return o.tof||''}
+function ofpAltnBlock(o,LK){
   const hdr=[o.altn&&{icao:o.altn,name:o.altnName,elev:o.altnElev,eta:o.altnEta},o.altn2&&{icao:o.altn2,name:o.altn2Name,elev:o.altn2Elev,eta:o.altn2Eta}].filter(Boolean);
   const list=(o.alternates||[]).slice();for(const h of hdr)if(!list.some(a=>a.icao===h.icao))list.push({icao:h.icao});
-  if(!list.length)return '';
   const card=(a,i)=>{const h=hdr.find(x=>x.icao===a.icao)||{};const n=i+1;
     const fact=(lb,v)=>v==null||v===''?'':`<span><small>${lb}</small><b class="mono">${v}</b></span>`;
     const facts=[fact('Vzdálenost',a.dist!=null?fmtN(a.dist)+' NM':null),fact('FL',a.fl!=null?String(a.fl).padStart(3,'0'):null),fact('Čas',a.time),fact('Palivo',a.fuel!=null?fmtN(a.fuel)+' lbs':null),fact('MORA',a.mora!=null?fmtN(a.mora)+' ft':null),fact('TC',a.tc?a.tc+'°':null)].join('');
@@ -1995,7 +2008,10 @@ function ofpAltnBlock(o){
       ${facts?`<div class="altn-f">${facts}</div>`:''}
       ${a.route||a.via?`<p class="altn-r"><small>Trať</small> <span class="mono">${esc(a.route||a.via)}</span></p>`:''}
     </div>`};
-  return `<div class="ob-altn"><p class="label">Záložní letiště</p><div class="altn-cards">${list.map(card).join('')}</div></div>`;
+  const tof=`<div class="toalt"><label class="fld"><span>Takeoff alternate</span><input type="text" class="icao" data-of="tof" value="${esc(ofpTof(o))}" maxlength="4" placeholder="není" autocapitalize="characters" ${LK?'disabled':''}></label>
+    <p class="muted">${o.tof?`<span>Podle OFP:</span> <b class="mono">${esc(o.tof)}</b> ${esc(o.tofName||'')}<br>`:'<span>OFP ho neuvádí.</span> '}<span>Vyplňte, jen když se po vzletu nedá vrátit na odletové letiště (počasí pod minimy pro přistání, výkonnost).</span></p></div>`;
+  const era=o.era?`<p class="era"><span class="ann info">ERA</span> <b class="mono">${esc(o.era)}</b> ${esc(o.eraName||'')}</p>`:'';
+  return `<div class="ob-altn"><p class="label">Záložní letiště</p>${list.length?`<div class="altn-cards">${list.map(card).join('')}</div>`:''}${era}${tof}</div>`;
 }
 function ofpCrewPanel(o,LK){const c=ofpCrew(o);const l=o.leg;
   const opt=(list,cur)=>list.map(([v2,t])=>`<option value="${esc(v2)}" ${cur===v2?'selected':''}>${esc(t)}</option>`).join('');
@@ -2036,11 +2052,12 @@ function ofpDivertPanel(o,LK){
   if(!on){if(LK)return '';
     return `<div class="panel"><p class="label">Divert</p>
       <div class="chips">${rs.map(r=>`<button type="button" class="btn danger" data-act="ofp-divert" data-id="${oid}|${r.i}">DIVERT ${esc(r.icao)}${r.info?` <small class="muted" style="font-weight:500">· ${fmtN(r.info.dist)} NM · ${esc(r.info.time)}</small>`:''}</button>`).join('')}
+        ${(()=>{const t=ofpTof(o);return /^[A-Z]{4}$/.test(t)&&!rs.some(r=>r.icao===t)?`<button type="button" class="btn danger" data-act="ofp-divert" data-id="${oid}|x|${esc(t)}">DIVERT ${esc(t)} <small class="muted" style="font-weight:500">· T/O ALTN</small></button>`:''})()}
         <button type="button" class="btn" data-act="ofp-divert" data-id="${oid}|x">DIVERT – jiné letiště</button></div>
       ${rs.length?'':'<p class="muted" style="font-size:.86rem">OFP neobsahuje trať k alternate.</p>'}</div>`}
   const m=divMode(o);const to=divTo(o);
   const head=`<div class="panel-head"><div><p class="label">Divert${m==='x'?' – jiné letiště':' – route to alternate'}</p><h2 class="mono">→ ${esc(to||'????')}</h2></div>${LK?'':`<button type="button" class="btn sm" data-act="ofp-divert-undo" data-id="${oid}">Zrušit divert</button>`}</div>`;
-  const startF=`<label class="fld"><span>Začátek divertu (UTC)</span><input type="text" class="t4 ofp-t" data-of="dv_start" value="${esc(ofpVal(o,'dv_start'))}" inputmode="numeric" maxlength="5" placeholder="––:––" ${LK?'disabled':''}></label>`;
+  const startF=`<label class="fld"><span>Začátek divertu (UTC)</span><input type="text" class="t4 ofp-t${NPI()}" data-of="dv_start" data-now="1" value="${esc(ofpVal(o,'dv_start'))}" inputmode="${NPM()}" maxlength="5" placeholder="––:––" ${LK?'disabled':''}></label>`;
   const live=!LK&&!ofpLanded(o);
   if(m==='x'){
     const rows=divManual(o);let li=0;rows.forEach(r=>{if(parseHM(r.ato)!=null)li=r.i});
@@ -2215,8 +2232,8 @@ function evText(e){
     case 'oil.add':return `${reg}Doplněn olej L ${esc(p.l)} l · P ${esc(p.r)} l${p.note?' – '+esc(p.note):''}`;
     case 'defect.report':return `${reg}${p.src==='paper'?'Závada převzata z papírového deníku'+(p.paperPage?' (str. '+esc(p.paperPage)+')':''):'Závada zapsána'}: ${esc(p.text)}`;
     case 'defect.defer':return `${reg}Závada odložena dle MEL ${esc(p.melItem)} kat. ${esc(p.cat)} do ${fmtDate(p.due)}`;
-    case 'defect.rectify':return `${reg}Závada odstraněna, CRS – ${esc(p.action)}`;
-    case 'crs.issue':return `${reg}CRS vydáno, WO ${esc(p.wo||'–')} – ${esc(crsTitle(p))}`;
+    case 'defect.rectify':return `${reg}Závada odstraněna, CRS – ${esc(p.action)}${p.photos&&p.photos.length?' · foto '+p.photos.length:''}`;
+    case 'crs.issue':return `${reg}CRS vydáno, WO ${esc(p.wo||'–')} – ${esc(crsTitle(p))}${p.photos&&p.photos.length?' · foto '+p.photos.length:''}`;
     case 'ac.ground':return `${reg}Letadlo uzemněno: ${esc(p.reason)}`;
     case 'daily.sign':return `${reg}${esc(DLAB(p.kind))} ${fmtDate(p.date)} podepsána${p.items?svcFlagTxt(p):''}`;
     case 'svc.resolve':{const r=S.svc[p.insId];return `${reg}Nedostatek z prohlídky vyřešen: ${esc(svcItemTitle(p.key,r&&r.kind))}${p.note?' – '+esc(p.note):''}`}
@@ -2285,6 +2302,7 @@ function syncDetails(){
     <dt>Zařízení</dt><dd class="mono">${esc(DEV)}</dd>
     <dt>Záznamů v zařízení</dt><dd class="mono">${Object.keys(EV).length}</dd>
     <dt>Čeká na odeslání</dt><dd class="mono">${OUT.length}</dd>
+    ${(()=>{const ps=PH()&&PH().status();return ps&&(ps.pend||ps.err)?`<dt>Fotky k odeslání</dt><dd><span class="mono">${ps.pend}</span>${ps.err?` · <span style="color:var(--warn)">${esc(ps.err)}</span>`:''}</dd>`:''})()}
     <dt>Poslední spojení</dt><dd>${net.last?fmtClock(net.last):'–'}</dd>
     ${net.err?`<dt>Chyba</dt><dd style="color:var(--warn)">${esc(net.err)}</dd>`:''}</dl>
     <label class="check"><input type="checkbox" id="simoff" ${SIMOFF?'checked':''}> <span><b>Simulovat výpadek sítě</b><br><span class="muted">Zápisy zůstanou v zařízení a odešlou se po vypnutí simulace. Pro skutečný test stačí zapnout režim letadlo.</span></span></label>
@@ -2772,7 +2790,7 @@ function openSheet(title,html,opt){
   const first=el.querySelector('.sheet-body input:not([type=hidden]):not([readonly]),.sheet-body textarea,.sheet-body select');
   if(first&&opt.focus!==false&&matchMedia('(pointer:fine)').matches)first.focus();
 }
-function closeSheet(){hoStop();const el=$('#sheet');el.hidden=true;el.innerHTML='';if(self.ETL_ATIS&&ETL_ATIS.closeNum)ETL_ATIS.closeNum();document.body.classList.remove('noscroll');sheetSubmit=null;sheetLive=null;if(UI.noteEd){UI.noteEd=null;render()}}
+function closeSheet(){hoStop();const el=$('#sheet');el.hidden=true;el.innerHTML='';if(UI.phNew&&UI.phNew.length)phAbandon();if(self.ETL_ATIS&&ETL_ATIS.closeNum)ETL_ATIS.closeNum();document.body.classList.remove('noscroll');sheetSubmit=null;sheetLive=null;if(UI.noteEd){UI.noteEd=null;render()}}
 function fail(msg){throw new Error(msg)}
 async function checkPin(){if(mode()==='crew'&&crewValid())return;const pin=v('f-pin');const u=me();if(!pin)fail('Pro podpis zadejte svůj PIN.');const h=await sha(u.id+':'+pin);if(h!==u.pinHash){const el=document.getElementById('f-pin');if(el){el.value='';el.classList.add('bad')}fail('Nesprávný PIN.')}}
 function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{el.hidden=true},3200)}
@@ -3065,29 +3083,55 @@ function openDefer(id){
 function openRectify(id,prepId){
   const pr=prepId&&S.preps[prepId];if(pr)id=pr.defId;
   const d=S.defects[id];if(!d)return;const ac=S.ac[d.acId];const u=me();const auth=can.crs(u);if(!auth&&(pr||!can.rectify(u)))return;
-  const pv=(k,x)=>pr&&pr[k]!=null?pr[k]:x;
+  const pv=(k,x)=>pr&&pr[k]!=null?pr[k]:x;phStart(pr&&pr.photos);
   openSheet((auth?'Odstranění závady a CRS – ':'Odstranění závady – příprava – ')+d.no,`${auth?'':'<div class="warnline info">Podepsat CRS může jen osvědčující personál s oprávněním. Připravené odstranění uvidí u závady a v záložce Uvolnění.</div>'}${pr?`<div class="warnline info">Připravil ${esc(pr.who.name)} · ${fmtTs(pr.at)} – zkontrolujte a podepište.</div>`:''}<p class="txt">${esc(d.text)}</p><div class="fgrid">
     ${F.text('f-ata','ATA kapitola',pv('ata',d.ata||''),{attrs:'inputmode="numeric" maxlength="2"'})}${F.text('f-wo','Číslo WO / workpacku',pv('wo',''),{attrs:'autocapitalize="characters" placeholder="např. WO-2026-0142"'})}
     ${F.text('f-air','TTAF při odstranění',hm(pv('acAir',ac.air)).replace(/\u2009/g,''),{attrs:'inputmode="numeric" class="mono"'})}${F.text('f-cyc','Cykly',String(pv('acCyc',ac.cyc)),{attrs:'inputmode="numeric"'})}
     ${auth?F.text('f-lic','Číslo licence / oprávnění',u.licence||''):''}</div>
-    ${F.area('f-action','Provedená opatření',pv('action',''),'Co bylo provedeno, podle jakého dokumentu (AMM/IPC kapitola)')}
+    ${F.area('f-action','Provedená opatření',pv('action',''),'Co bylo provedeno, podle jakého dokumentu (AMM/IPC kapitola) – s fotkou CRS stačí krátce')}
+    ${phField()}
     <div class="fgrid wide">${legPick('f-rectleg',ac,pr?(pr.atLeg||''):(ac.lastLeg?ac.lastLeg.legId:''),'Přiřadit k letu')}</div>
     ${auth?`<div class="statement">${CRS_TEXT}</div>${F.check('f-stmt','Potvrzuji prohlášení o uvolnění do provozu',false)}`:''}`,{submit:auth?'Podepsat CRS':'Připravit k podpisu',sign:true,onSubmit:async()=>{
-    const action=v('f-action');if(action.length<4)fail('Popište provedená opatření.');const air=parseDur(v('f-air'));if(air==null)fail('TTAF zadejte jako hodiny:minuty, např. 3455:40.');
-    const base={defId:id,ata:v('f-ata'),wo:v('f-wo'),acAir:air,acCyc:parseInt(v('f-cyc'),10)||0,action,atLeg:v('f-rectleg')||null};
-    if(!auth){if(prepFor(id))fail('Odstranění této závady už je připravené k podpisu.');await checkPin();emit([['crs.prep',Object.assign({prepId:rid('prep'),kind:'rect',acId:d.acId},base)]]);closeSheet();toast('Odstranění připraveno – čeká na podpis CRS');return}
+    if(UI.phBusy)fail('Počkejte, foto se ještě zpracovává.');const ph=phMeta();
+    let action=v('f-action');if(action.length<4){if(!ph.length)fail('Popište provedená opatření, nebo přiložte foto CRS.');action=action||'Viz foto CRS'}
+    const air=parseDur(v('f-air'));if(air==null)fail('TTAF zadejte jako hodiny:minuty, např. 3455:40.');
+    const base=Object.assign({defId:id,ata:v('f-ata'),wo:v('f-wo'),acAir:air,acCyc:parseInt(v('f-cyc'),10)||0,action,atLeg:v('f-rectleg')||null},ph.length?{photos:ph}:{});
+    if(!auth){if(prepFor(id))fail('Odstranění této závady už je připravené k podpisu.');await checkPin();emit([['crs.prep',Object.assign({prepId:rid('prep'),kind:'rect',acId:d.acId},base)]]);phCommit();closeSheet();toast('Odstranění připraveno – čeká na podpis CRS');return}
     if(!v('f-lic'))fail('Vyplňte číslo licence.');if(!chk('f-stmt'))fail('Potvrďte prohlášení CRS.');
     if(pr&&(pr.used||pr.dropped))fail('Tato příprava už byla podepsaná nebo zrušená.');
-    await checkPin();emit([['defect.rectify',Object.assign({},base,{licence:v('f-lic')},pr?{prepId:pr.prepId,prepBy:pr.who.name}:{})]]);closeSheet();toast('Závada uzavřena, CRS podepsáno');
+    await checkPin();emit([['defect.rectify',Object.assign({},base,{licence:v('f-lic')},pr?{prepId:pr.prepId,prepBy:pr.who.name}:{})]]);phCommit();closeSheet();toast('Závada uzavřena, CRS podepsáno');
   }});
 }
+/* --- photo of the paper CRS / work order with a release (photo.js keeps, sends and checks it) ---
+   UI.ph: photos of the open form; UI.phNew: taken in this form (drafts until signed – dropped when the form closes) */
+const PH=()=>self.ETL_PHOTO||null;
+function phStart(list){UI.ph=(list||[]).slice();UI.phNew=[];UI.phBusy=0}
+function phMeta(){return (UI.ph||[]).map(p=>PH()?PH().meta(p):p)}
+function phField(){const P=PH();if(!P)return '';return `<div class="ph-field" id="ph-field">${phInner()}</div>`}
+function phInner(){const P=PH();const n=(UI.ph||[]).length;
+  return `<p class="label">Foto CRS / pracovního příkazu <span class="muted" style="text-transform:none;letter-spacing:0">nepovinné</span></p>
+    ${P.thumbs(UI.ph,{rm:true})}
+    ${n<P.MAXN?`<label class="btn ph-add${UI.phBusy?' busy':''}"><input type="file" accept="image/*" multiple hidden data-ph-in>${ICON.camera}<span>${UI.phBusy?'Zpracovávám foto…':n?'Přidat další foto':'Vyfotit / přidat foto'}</span></label>`:''}
+    <p class="muted ph-hint">Vyfoťte podepsané CRS nebo pracovní příkaz – provedené úkony pak nemusíte vypisovat. Fotka se uloží k záznamu a dostane otisk, takže ji nejde potichu vyměnit.</p>`}
+function phRefresh(){const f=document.getElementById('ph-field');if(f)f.innerHTML=phInner()}
+async function phAdd(files){const P=PH();if(!P||!files||!files.length)return;
+  for(const f of [...files]){if((UI.ph||[]).length>=P.MAXN){toast('Najednou nejvýš '+P.MAXN+' fotek');break}
+    UI.phBusy++;phRefresh();
+    try{const m=await P.prepare(f);(UI.ph=UI.ph||[]).push(m);(UI.phNew=UI.phNew||[]).push(m.id)}catch(e){toast(e&&e.message||'Fotku se nepodařilo přidat')}
+    finally{UI.phBusy--;phRefresh()}}}
+function phRemove(id){UI.ph=(UI.ph||[]).filter(p=>p.id!==id);if((UI.phNew||[]).includes(id)){UI.phNew=UI.phNew.filter(x=>x!==id);if(PH())PH().drop([id])}phRefresh()}
+// signed: the new photos go to the server; closed without signing: they are thrown away
+function phCommit(){const P=PH();if(P&&UI.phNew&&UI.phNew.length)P.commit(UI.phNew);UI.phNew=[]}
+function phAbandon(){const P=PH();if(P&&UI.phNew&&UI.phNew.length)P.drop(UI.phNew);UI.phNew=[];UI.ph=[]}
+const phThumbs=(list,o)=>PH()&&list&&list.length?PH().thumbs(list,o):'';
+const phBadge=list=>PH()&&list&&list.length?PH().badge(list):'';
 /* --- prepared releases: any mechanic prepares, certifying staff signs --- */
 function prepsOf(acId){return Object.values(S.preps).filter(x=>x.acId===acId&&!x.used&&!x.dropped&&(x.kind!=='rect'||(S.defects[x.defId]&&S.defects[x.defId].status!=='closed'))).sort((a,b)=>a.at<b.at?-1:1)}
 function prepFor(defId){const d=S.defects[defId];return d?prepsOf(d.acId).find(x=>x.kind==='rect'&&x.defId===defId)||null:null}
 function canDropPrep(u,x){return !!u&&(x.who.id===u.id||can.crs(u)||has(u,'camo'))}
 function prepTitle(x){if(x.kind==='rect'){const d=S.defects[x.defId];return `Odstranění závady ${d?d.no+' – '+d.text:''}`}return x.scope||'Uvolnění dle WO '+(x.wo||'')}
 function prepPanel(ac,u){const list=prepsOf(ac.acId);if(!list.length)return '';
-  return `<div class="panel prep-panel"><p class="label">Připraveno k uvolnění – čeká na podpis osvědčujícího personálu · ${list.length}</p>${list.map(x=>`<div class="prep-row"><div><b>${esc(prepTitle(x))}</b><br><span class="muted">${x.kind==='rect'?esc(x.action)+' · ':''}WO ${esc(x.wo||'–')} · připravil ${esc(x.who.name)} ${fmtTs(x.at)}</span></div>
+  return `<div class="panel prep-panel"><p class="label">Připraveno k uvolnění – čeká na podpis osvědčujícího personálu · ${list.length}</p>${list.map(x=>`<div class="prep-row"><div><b>${esc(prepTitle(x))}</b> ${phBadge(x.photos)}<br><span class="muted">${x.kind==='rect'?esc(x.action)+' · ':''}WO ${esc(x.wo||'–')} · připravil ${esc(x.who.name)} ${fmtTs(x.at)}</span></div>
     <div class="chips">${can.crs(u)?`<button class="btn sm primary" data-act="prep-sign" data-id="${esc(x.prepId)}">Zkontrolovat a podepsat</button>`:''}${canDropPrep(u,x)?`<button class="btn sm ghost" data-act="prep-drop" data-id="${esc(x.prepId)}">Zrušit</button>`:''}</div></div>`).join('')}
     ${can.crs(u)?'':'<p class="muted" style="font-size:.86rem;margin:6px 0 0">Podepsat může jen mechanik s oprávněním k uvolnění do provozu.</p>'}</div>`}
 function prepNote(acId){const n=prepsOf(acId).length;return n?`<div class="warnline caution" style="margin:0"><b>Připraveno k uvolnění: ${n}</b> – čeká na podpis osvědčujícího personálu (záložka Uvolnění).</div>`:''}
@@ -3109,6 +3153,7 @@ function openCrsDetail(id){
     <dt>Přiřazeno k letu</dt><dd>${L?`<button type="button" class="linkbtn" style="display:inline;min-height:0;padding:0" data-act="leg-detail" data-id="${esc(L.legId)}">po letu ${esc(L.page)}/${L.idx} · ${fmtDate(L.date)} · ${esc(L.from)} → ${esc(L.to)}</button>`:'nepřiřazeno'}</dd>
     <dt>TTAF / cykly</dt><dd class="mono">${c.acAir!=null?hm(c.acAir):'–'} · ${esc(c.acCyc??'–')}</dd>
     <dt>Organizace Part-145</dt><dd class="mono">${esc(c.org||'–')}</dd>
+    ${c.photos&&c.photos.length?`<dt>Foto CRS</dt><dd>${phThumbs(c.photos)}</dd>`:''}
     <dt>Podepsal</dt><dd>${esc(c.name)} · licence <span class="mono">${esc(c.licence||'–')}</span>${signer&&signer.crsAuth?'':''}</dd>
     <dt>Čas podpisu</dt><dd class="mono">${fmtTs(c.at)}</dd>
     ${c.prepBy?`<dt>Připravil</dt><dd>${esc(c.prepBy)}</dd>`:''}
@@ -3121,7 +3166,7 @@ function openDefectDetail(id){
   const d=S.defects[id];if(!d)return;
   const R=d.rect,D=d.deferral;
   openSheet('Závada '+d.no,`<p class="txt">${esc(d.text)}</p>
-    ${R?`<div><p class="label">Odstranění a CRS</p><dl class="kvgrid"><dt>Opatření</dt><dd>${esc(R.action)}</dd><dt>ATA / WO</dt><dd class="mono">${esc(R.ata||'–')} · ${esc(R.wo||'–')}</dd><dt>TTAF / cykly</dt><dd class="mono">${R.acAir!=null?hm(R.acAir):'–'} · ${esc(R.acCyc??'–')}</dd><dt>CRS podepsal</dt><dd>${esc(R.name)} · licence <span class="mono">${esc(R.licence||'–')}</span> · ${fmtTs(R.at)}</dd><dt>Přiřazeno k letu</dt><dd>${(()=>{const L=R.atLeg&&S.legs[R.atLeg];return L?`<button type="button" class="linkbtn" style="display:inline;min-height:0;padding:0" data-act="leg-detail" data-id="${esc(L.legId)}">po letu ${esc(L.page)}/${L.idx} · ${fmtDate(L.date)} · ${esc(L.from)} → ${esc(L.to)}</button>`:'nepřiřazeno'})()}</dd>${R.prepBy?`<dt>Připravil</dt><dd>${esc(R.prepBy)}</dd>`:''}</dl><div class="statement">${CRS_TEXT}</div></div>`:''}
+    ${R?`<div><p class="label">Odstranění a CRS</p><dl class="kvgrid"><dt>Opatření</dt><dd>${esc(R.action)}</dd>${R.photos&&R.photos.length?`<dt>Foto CRS</dt><dd>${phThumbs(R.photos)}</dd>`:''}<dt>ATA / WO</dt><dd class="mono">${esc(R.ata||'–')} · ${esc(R.wo||'–')}</dd><dt>TTAF / cykly</dt><dd class="mono">${R.acAir!=null?hm(R.acAir):'–'} · ${esc(R.acCyc??'–')}</dd><dt>CRS podepsal</dt><dd>${esc(R.name)} · licence <span class="mono">${esc(R.licence||'–')}</span> · ${fmtTs(R.at)}</dd><dt>Přiřazeno k letu</dt><dd>${(()=>{const L=R.atLeg&&S.legs[R.atLeg];return L?`<button type="button" class="linkbtn" style="display:inline;min-height:0;padding:0" data-act="leg-detail" data-id="${esc(L.legId)}">po letu ${esc(L.page)}/${L.idx} · ${fmtDate(L.date)} · ${esc(L.from)} → ${esc(L.to)}</button>`:'nepřiřazeno'})()}</dd>${R.prepBy?`<dt>Připravil</dt><dd>${esc(R.prepBy)}</dd>`:''}</dl><div class="statement">${CRS_TEXT}</div></div>`:''}
     ${D?`<div><p class="label">Odklad</p><dl class="kvgrid"><dt>MEL</dt><dd class="mono">${esc(D.melItem||'–')} · kat. ${esc(D.cat)}</dd><dt>Platí do</dt><dd>${fmtDate(D.due)}</dd><dt>Odložil</dt><dd>${esc(D.name)} · ${fmtTs(D.at)}</dd></dl></div>`:''}
     <p class="label">Historie</p><ul>${d.trail.map(t=>`<li><b>${esc(t.t)}</b> – ${esc(t.name)}, ${fmtTs(t.at)} <span class="mono muted">${esc(t.dev)}</span></li>`).join('')}</ul>
     ${d.rect?delLink('ev:'+d.rect.ev,'Smazat jen odstranění (závada se znovu otevře)'):''}${d.deferral?delLink('ev:'+d.deferral.ev,'Smazat jen odklad'):''}${delLink('def:'+id,'Smazat celou závadu')}`,{focus:false});
@@ -3139,7 +3184,7 @@ function openCrs(legId,prepId){
   const pr=prepId&&S.preps[prepId];if(pr)legId=pr.legId;
   const L=legId&&S.legs[legId];const ac=S.ac[pr?pr.acId:L?L.acId:UI.acId];const u=me();const auth=can.crs(u);if(!auth&&(pr||!can.prepCrs(u)))return;
   const tAir=L?L.ttaf:ac.air,tCyc=L?L.tcyc:ac.cyc;const last=[...S.crs].reverse().find(c=>c.licence&&c.id===u.id);
-  const pv=(k,d)=>pr&&pr[k]!=null?pr[k]:d;
+  const pv=(k,d)=>pr&&pr[k]!=null?pr[k]:d;phStart(pr&&pr.photos);
   // the release belongs to a flight's ATL page so the crew sees it – by default after the last flight
   const selLeg=pr?(pr.legId||''):(L?L.legId:(ac.lastLeg?ac.lastLeg.legId:''));
   const legSel=legPick('f-crsleg',ac,selLeg,'Přiřadit k letu');
@@ -3152,18 +3197,20 @@ function openCrs(legId,prepId){
     <div class="fgrid">${F.text('f-wo','Číslo WO / workpacku',pv('wo',''),{attrs:'autocapitalize="characters" placeholder="např. WO-2026-0142"'})}</div>
     <div class="fgrid wide">${F.text('f-scope','Krátké označení (nepovinné)',pv('scope',''),{attrs:'placeholder="např. 50 FH + výměna kola NLG"'})}</div>
     <div class="airchips">${(S.cfg.crsQuick||[]).map(q=>`<button type="button" class="chip" data-act="crs-quick" data-id="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+    ${phField()}
     <div class="fgrid">${F.text('f-air','TTAF',hm(pv('acAir',tAir)).replace(/\u2009/g,''),{attrs:'inputmode="numeric"'})}${F.text('f-cyc','Cykly',String(pv('acCyc',tCyc)),{attrs:'inputmode="numeric"'})}
     ${F.text('f-org','Organizace Part-145',pv('org',last?last.org:''),{attrs:'placeholder="CZ.145.xxxx"'})}${auth?F.text('f-lic','Číslo licence / oprávnění',u.licence||''):''}</div>
     ${auth?`<div class="statement">Údržba byla provedena v rozsahu uvedeného workpacku. Jednotlivé úkoly, dílčí podpisy a použité podklady jsou ve workpacku. ${CRS_TEXT}</div>${F.check('f-stmt','Potvrzuji prohlášení o uvolnění do provozu',false)}`:''}`,{submit:auth?'Podepsat CRS':'Připravit k podpisu',sign:true,onSubmit:async()=>{
     if(openD.length&&!chk('f-crsnodef'))fail('Na letadle jsou otevřené závady. Odstraňte je tlačítkem Odstranit závadu, nebo potvrďte, že se toto CRS jich netýká.');
     const wo=v('f-wo').toUpperCase();if(wo.length<2)fail('Doplňte číslo WO / workpacku – rozsah práce je v něm.');
     const air=parseDur(v('f-air'));if(air==null)fail('TTAF zadejte jako hodiny:minuty.');
+    if(UI.phBusy)fail('Počkejte, foto se ještě zpracovává.');const ph=phMeta();
     const LL=v('f-crsleg')?S.legs[v('f-crsleg')]:null;
-    const base={acId:ac.acId,legId:LL?LL.legId:null,page:LL?LL.page:null,wo,scope:v('f-scope'),org:v('f-org'),acAir:air,acCyc:parseInt(v('f-cyc'),10)||0};
-    if(!auth){await checkPin();emit([['crs.prep',Object.assign({prepId:rid('prep'),kind:'crs'},base)]]);UI.tab='crs';closeSheet();toast('Uvolnění připraveno – čeká na podpis osvědčujícího personálu');return}
+    const base=Object.assign({acId:ac.acId,legId:LL?LL.legId:null,page:LL?LL.page:null,wo,scope:v('f-scope'),org:v('f-org'),acAir:air,acCyc:parseInt(v('f-cyc'),10)||0},ph.length?{photos:ph}:{});
+    if(!auth){await checkPin();emit([['crs.prep',Object.assign({prepId:rid('prep'),kind:'crs'},base)]]);phCommit();UI.tab='crs';closeSheet();toast('Uvolnění připraveno – čeká na podpis osvědčujícího personálu');return}
     if(!v('f-lic'))fail('Vyplňte číslo licence.');if(!chk('f-stmt'))fail('Potvrďte prohlášení CRS.');
     if(pr&&(pr.used||pr.dropped))fail('Tato příprava už byla podepsaná nebo zrušená.');
-    await checkPin();emit([['crs.issue',Object.assign({crsId:rid('crs')},base,{licence:v('f-lic')},pr?{prepId:pr.prepId,prepBy:pr.who.name}:{})]]);UI.tab='crs';closeSheet();toast('CRS podepsáno');
+    await checkPin();emit([['crs.issue',Object.assign({crsId:rid('crs')},base,{licence:v('f-lic')},pr?{prepId:pr.prepId,prepBy:pr.who.name}:{})]]);phCommit();UI.tab='crs';closeSheet();toast('CRS podepsáno');
   }});
 }
 function openGround(){
@@ -3806,6 +3853,7 @@ document.addEventListener('click',e=>{
     case 'pick-crew-ac':BIND=id;store.set('etl.bind',BIND);UI.draft={};saveDraft();UI.crewView='today';render();window.scrollTo(0,0);break;
     case 'change-ac':BIND=null;store.set('etl.bind',null);UI.crewView='today';render();window.scrollTo(0,0);break;
     case 'settings-form':openSettings();break;
+    case 'ph-rm':phRemove(id);break;
     case 'crs-quick':{const el=document.getElementById('f-scope');if(el){el.value=el.value?el.value+' + '+id:id}break}
     case 'lang-dev':devLangSet(devLang()==='en'?'cs':'en');render();break;
     case 'office-on':UI.afterLogin=null;setOffice(true);SESSION=null;store.set('etl.session',null);render();window.scrollTo(0,0);break;
@@ -3848,7 +3896,7 @@ document.addEventListener('click',e=>{
     case 'ofp-pdf':openOfpPdf(id);break;
     case 'ofp-rules':openOfpRules();break;
     case 'ofp-dv-add':ofpSet(id,'m_n',String(Math.max(3,+ofpVal(ofpOf(id),'m_n')||0)+1));ofpFlush();render();break;
-    case 'ofp-divert':{const [oid,r]=String(id).split('|');ofpSet(oid,'dv','1');ofpSet(oid,'dv_r',r||'0');ofpFlush();render();setTimeout(()=>{const el=document.querySelector(r==='x'?'[data-of="dv_to"]':'[data-of="dv_start"]');if(el){el.scrollIntoView({block:'center'});el.focus()}},50);break}
+    case 'ofp-divert':{const [oid,r,to]=String(id).split('|');ofpSet(oid,'dv','1');ofpSet(oid,'dv_r',r||'0');if(to)ofpSet(oid,'dv_to',to);ofpFlush();render();setTimeout(()=>{const el=document.querySelector(r==='x'&&!to?'[data-of="dv_to"]':'[data-of="dv_start"]');if(el){el.scrollIntoView({block:'center'});el.focus()}},50);break}
     case 'ofp-divert-undo':ofpSet(id,'dv','');ofpFlush();render();toast('Divert zrušen – vyplněné údaje zůstávají uložené');break;
     case 'pdf-share':sharePdf();break;
     case 'ho-qr':hoShowQr();break;
@@ -3873,6 +3921,7 @@ function selectPre(pre){if(!pre)return;const r=document.createRange();r.selectNo
 
 document.addEventListener('change',e=>{
   const t=e.target;
+  if(t.matches&&t.matches('[data-ph-in]')){const fs=[...(t.files||[])];t.value='';phAdd(fs);return}
   if(t.id==='pcal-msel'){openPageCal(t.dataset.id,t.value)}
   if(t.id==='f-app'){const o2=document.getElementById('f-appother-l');if(o2){o2.hidden=t.value!=='OTHER';if(t.value==='OTHER'){const i2=document.getElementById('f-appother');if(i2)i2.focus()}}}
   else if(t.id==='simoff'){SIMOFF=t.checked;store.set('etl.simoff',SIMOFF);if(!SIMOFF){pull();flush()}render();const sb=document.getElementById('syncbody');if(sb)sb.innerHTML=syncDetails()}
@@ -3998,6 +4047,7 @@ document.addEventListener('submit',async e=>{
 
 /* ---------- boot ---------- */
 if(self.ETL_ATIS)ETL_ATIS.bind({nextField,commit:t4Commit,prefs:()=>{const u=me();return u&&u.prefs||null},ofpOf,ofpVal,ofpSet,ofps:()=>Object.values((S&&S.ofps)||{}),arrApt:o=>ofpVal(o,'dv')?divTo(o):o.des,noteBtn,atcDone,noteSheet:(oid,key,wpt)=>{openNoteEditor(oid,key,wpt);noteAction('note-tab','txt')}});
+if(PH())PH().bind({db:()=>db,online:()=>!!db&&!SIMOFF&&navigator.onLine!==false&&net.state!=='auth'&&net.state!=='local',onChange:()=>{renderPill();const sb=document.getElementById('syncbody');if(sb)sb.innerHTML=syncDetails()}});
 themeApply(themeGet());try{window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(themeGet()==='auto')themeApply('auto')})}catch(e){}
 rebuild();render();initDb();
 checkOffline();if('serviceWorker' in navigator){navigator.serviceWorker.ready.then(()=>setTimeout(checkOffline,500)).catch(()=>{});navigator.serviceWorker.addEventListener('controllerchange',()=>setTimeout(checkOffline,500))}
