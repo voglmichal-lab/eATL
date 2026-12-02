@@ -2662,5 +2662,17 @@ self.ETL_EN={
 "Taxi trasa {0} uložena – {1}":"Taxi route {0} saved – {1}",
 "Všude:":"Everywhere:",
 "Trasy:":"Routes:",
-"Název, jak zazní: V E N U S, i s číslicemi (A A 1). Uložená trasa se nabídne po prvním písmenu (B → BLUE LINE). Pojezdové dráhy dál po ✓.":"The name as spoken: V E N U S, digits too (A A 1). A saved route is offered after the first letter (B → BLUE LINE). Taxiways again after ✓."
+"Název, jak zazní: V E N U S, i s číslicemi (A A 1). Uložená trasa se nabídne po prvním písmenu (B → BLUE LINE). Pojezdové dráhy dál po ✓.":"The name as spoken: V E N U S, digits too (A A 1). A saved route is offered after the first letter (B → BLUE LINE). Taxiways again after ✓.",
+"uložit":"save",
+"Odebrat jde kterákoli trasa.":"Any route can be removed.",
+"Společné pro všechny uživatele a iPady, ukládá se hned. TAXI DEP nabízí trasy letiště odletu, TAXI ARR letiště přistání (při divertu letiště divertu). Nabízejí se jen uložené trasy; „z OFP“ jsou názvy napsané v OFP, které ještě nikdo neuložil.{0}":"Shared by all users and iPads, saved at once. TAXI DEP offers the routes of the departure airport, TAXI ARR those of the landing airport (in a divert, the divert airport). Only saved routes are offered; “from OFP” are names typed in OFPs that nobody has saved yet.{0}",
+"Společné pro všechny uživatele a iPady, ukládá se hned. TAXI DEP nabízí trasy letiště odletu, TAXI ARR letiště přistání (při divertu letiště divertu). Nabízejí se jen uložené trasy; „z OFP“ jsou názvy napsané v OFP, které ještě nikdo neuložil.":"Shared by all users and iPads, saved at once. TAXI DEP offers the routes of the departure airport, TAXI ARR those of the landing airport (in a divert, the divert airport). Only saved routes are offered; “from OFP” are names typed in OFPs that nobody has saved yet.",
+"Pojezdové dráhy, jak zazní: B A 1 = B, A1 – písmeno začne další dráhu, číslice patří k ní. Dvě písmena (TA): T A SPOJIT. HOLD SHORT / CROSS a dráha: 3 3. EXIT a číslo: 1 5. Pojmenovaná trasa: uložená se nabídne po prvním písmenu (B → BLUE LINE), jiná přes čip Trasa… nad klávesnicí.":"Taxiways as spoken: B A 1 = B, A1 – a letter starts the next taxiway, digits belong to it. Two letters (TA): T A JOIN. HOLD SHORT / CROSS and the runway: 3 3. EXIT and the number: 1 5. Named route: a saved one is offered after the first letter (B → BLUE LINE), any other via the Route… chip above the keypad.",
+"do tras {0}? Příště se nabídne po prvním písmenu.":"to the routes of {0}? Next time it is offered after the first letter.",
+"Ne":"No",
+"uložené i nová":"saved or new",
+"☆ Uložit {0}":"☆ Save {0}",
+"do tras {0}":"to {0} routes",
+"{0} uložena do tras {1} – příště se nabídne po prvním písmenu.":"{0} saved to the routes of {1} – next time it is offered after the first letter.",
+"Uložit trasu jde po přihlášení.":"Sign in to save a route."
 };

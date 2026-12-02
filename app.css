@@ -1,5 +1,5 @@
 /* build stamp – must match version.js; the app warns about a partial upload */
-:root{--etl-build:"0.7.38"}
+:root{--etl-build:"0.7.39"}
 /* publish skeleton equivalents (the demo ran inside a host page that provided these) */
 :root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -482,6 +482,14 @@ table.ftl-duties td,table.ftl-tab td{vertical-align:top}
 .atf-note input::placeholder{font-family:var(--f-body);color:var(--muted)}
 .atf-out{display:flex;gap:4px 12px;align-items:baseline;flex-wrap:wrap;min-width:0}
 .atf-out .mono{font-size:1rem;overflow-wrap:anywhere;min-width:0}
+.rt-ask-w:empty{display:none}
+.rt-ask{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:6px 10px;border-radius:10px;border:1.5px dashed var(--line-strong);font-size:.88rem;color:var(--muted);min-width:0}
+.rt-ask>span:first-child{flex:1 1 220px;min-width:0;line-height:1.45}
+.rt-ask b{font-family:var(--f-mono);color:var(--ink);white-space:nowrap}
+.rt-ask .rt-ic{width:.95em;height:.95em;margin:0 4px 0 2px;vertical-align:-2px}
+.rt-ask .rt-dot{margin:0 5px 0 3px;vertical-align:-1px}
+.rt-ask-b{display:inline-flex;align-items:center;gap:6px;margin-left:auto}
+.rt-ask .linkbtn{min-height:36px;padding:4px 6px}
 .ak-slots{display:flex;flex-wrap:wrap;gap:8px}
 /* a slot is as wide as its value (it never shrinks under it – it moves to the next line); a value longer than the whole row wraps inside */
 .ak-slot{display:grid;align-content:start;gap:2px;min-width:80px;max-width:100%;flex:0 0 auto;min-height:64px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface-2);text-align:left;cursor:pointer;touch-action:manipulation;color:var(--ink)}
@@ -567,6 +575,11 @@ table.ftl-duties td,table.ftl-tab td{vertical-align:top}
 .ak-chip .rt-dot{margin-right:8px;vertical-align:-1px;box-shadow:0 0 0 2px rgba(255,255,255,.92)}
 .ak-chip.q{background:transparent;color:var(--key-ink);box-shadow:inset 0 0 0 1.5px var(--key-hi);font-family:var(--f-body)}
 .ak-chip.q small{margin-left:8px}
+/* letters just typed that start a saved route (B → BLUE LINE): the first chips of the row */
+.ak-chip.rtq{box-shadow:inset 0 0 0 2px rgba(255,255,255,.55)}
+/* offer to save a new route: last in the row, quiet */
+.ak-chip.sv{background:transparent;color:var(--key-ink);box-shadow:none;border:1.5px dashed var(--key-hi);font-family:var(--f-body)}
+.ak-chip.sv small{margin-left:8px}
 .ak-key.nx{background:var(--key-hi)}
 .ak-key.okk{background:var(--key-ok)}
 .ak-key.bk{font-family:var(--f-body);font-size:1.9rem}

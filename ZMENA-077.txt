@@ -1,0 +1,22 @@
+eTechLog – změna Z-077
+Verze: 0.7.39 (navazuje na Z-076 / 0.7.38)
+
+V Supabase se nic nespouští. config.js se nemění.
+
+Taxi trasy – predikce přímo na běžné klávesnici
+- Klávesnice VIA je jako dřív. Když stisknuté písmeno začíná uloženou trasu, objeví se na začátku
+  řádku nad klávesnicí „B → BLUE LINE“ (O → ORANGE LINE, V → ROUTE VENUS, je-li VENUS uložená pro letiště).
+  Ťuknutí písmeno nahradí trasou. Bez ťuknutí písmeno zůstane jako pojezdová dráha (B = Bravo).
+- Další písmena výběr zúží (B L → BLUE LINE). Když dohromady nic nesedí, platí poslední písmeno
+  (taxiway B a pak O → ORANGE LINE).
+- Nabízejí se jen uložené trasy: pro letiště z OFP (TAXI DEP odlet, TAXI ARR přistání / divert) a pro všechna letiště.
+  Názvy jen napsané v jiných OFP se už samy nenabízejí.
+- „Trasa…“ je pro případ, kdy trasa uložená není: nabídne uložené trasy k výběru, nebo se napíše nová.
+- Nová trasa: po ✓ je na konci řádku čip „☆ Uložit ROUTE MARS do tras EBOS“ a pod polem v OFP tichý řádek
+  „Uložit ROUTE MARS do tras EBOS?“ s tlačítky Uložit / Ne. Během psaní se nic neptá.
+  „Ne“ si pamatuje dané zařízení.
+- Můj účet / Správa → Taxi trasy: názvy „z OFP“, které ještě nikdo neuložil, mají tlačítko „uložit“.
+- Vypínač „Nabízet trasy nad klávesnicí“ vypne nabídku i dotaz na uložení.
+- Angličtina doplněna.
+
+Návrat na předchozí verzi: nahrát všechny soubory z eatl-Z-076-v0.7.38.zip. Uložené trasy zůstanou.

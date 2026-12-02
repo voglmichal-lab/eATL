@@ -3688,14 +3688,14 @@ function openUserForm(id){
   }});
 }
 // the company list of named taxi routes (Můj účet and Správa). A change is saved at once (taxi.route), not with the sheet's Uložit.
-// Names typed in OFPs are offered at their airport without saving; here they can be hidden (typo) by CAMO / admin.
+// Only saved routes are offered by the keypad; names typed in OFPs are listed per airport with "uložit".
 function rtBox(u){
   const boss=has(u,'camo')||has(u,'admin'),A=self.ETL_ATIS;
   const L=Object.values(S.taxiRt),used=A&&A.rtUsedAll?A.rtUsedAll():{};
   const mark=t=>A&&A.rtMark?A.rtMark(t):'';
   const mine=r=>boss||(!!u&&!!r.who&&r.who.id===u.id);
   const it=r=>`<span class="rt-it"><span class="rt-n">${mark(rtTok(r))}${esc(rtTok(r))}</span>${mine(r)?`<button type="button" class="rt-x" data-act="rt-off" data-id="${esc(r.id)}" aria-label="Odebrat ${esc(rtTok(r))}" title="Odebrat">×</button>`:''}</span>`;
-  const hist=(a,t)=>{const n=t.replace(/^ROUTE /,'').replace(/ LINE$/,'');return `<span class="rt-it used"><span class="rt-n">${mark(t)}${esc(t)}</span><small>z OFP</small>${boss?`<button type="button" class="rt-x" data-act="rt-hide" data-id="${esc(a+'|'+n)}" aria-label="Skrýt ${esc(t)}" title="Nenabízet">×</button>`:''}</span>`};
+  const hist=(a,t)=>{const n=t.replace(/^ROUTE /,'').replace(/ LINE$/,''),f=/ LINE$/.test(t)?'L':'R';return `<span class="rt-it used"><span class="rt-n">${mark(t)}${esc(t)}</span><small>z OFP</small><button type="button" class="linkbtn" data-act="rt-save" data-id="${esc(a+'|'+n+'|'+f)}">uložit</button></span>`};
   const offIt=r=>`<span class="rt-it off"><span class="rt-n">${esc(rtTok(r))}</span><button type="button" class="linkbtn" data-act="rt-on" data-id="${esc(r.id)}">vrátit</button></span>`;
   const byName=(a,b)=>a.name.localeCompare(b.name);
   const grp=(apt,lab)=>{
@@ -3711,7 +3711,7 @@ function rtBox(u){
       <label class="fld"><span>Tvar</span><select class="rt-form"><option value="R">ROUTE …</option><option value="L">… LINE</option></select></label>
       <button type="button" class="btn sm primary" data-act="rt-add">${ICON.plus}Přidat</button></div>
     ${groups||'<p class="muted">Seznam je prázdný.</p>'}
-    <p class="muted adm-note">Společné pro všechny uživatele a iPady, ukládá se hned. TAXI DEP nabízí trasy letiště odletu, TAXI ARR letiště přistání (při divertu letiště divertu). Trasy „z OFP“ se nabízejí samy, protože už jednou zazněly.${boss?' Odebrat jde cokoli, skrytá trasa „z OFP“ se přestane nabízet.':' Odebrat jde trasa, kterou jste přidali; ostatní CAMO nebo správce.'}</p>
+    <p class="muted adm-note">Společné pro všechny uživatele a iPady, ukládá se hned. TAXI DEP nabízí trasy letiště odletu, TAXI ARR letiště přistání (při divertu letiště divertu). Nabízejí se jen uložené trasy; „z OFP“ jsou názvy napsané v OFP, které ještě nikdo neuložil.${boss?' Odebrat jde kterákoli trasa.':' Odebrat jde trasa, kterou jste přidali; ostatní CAMO nebo správce.'}</p>
   </div>`;
 }
 function rtRefresh(){document.querySelectorAll('#sheet .rt-box').forEach(el=>{el.outerHTML=rtBox(me())})}
@@ -3964,6 +3964,7 @@ document.addEventListener('click',e=>{
     case 'rt-add':rtAdd(t);break;
     case 'rt-off':rtOff(id,false);break;
     case 'rt-hide':rtOff(id,true);break;
+    case 'rt-save':{const [a,n,f]=String(id).split('|');if(!me()){toast('Nejdřív se přihlaste.');break}emit([['taxi.route',{apt:a,name:n,form:f==='L'?'L':'R',on:true}]]);rtRefresh();toast(`${rtTok({name:rtNm(n),form:f==='L'?'L':'R'})} – ${a}`);break}
     case 'rt-on':rtOn(id);break;
     case 'ofp-dv-add':ofpSet(id,'m_n',String(Math.max(3,+ofpVal(ofpOf(id),'m_n')||0)+1));ofpFlush();render();break;
     case 'ofp-divert':{const [oid,r,to]=String(id).split('|');ofpSet(oid,'dv','1');ofpSet(oid,'dv_r',r||'0');if(to)ofpSet(oid,'dv_to',to);ofpFlush();render();setTimeout(()=>{const el=document.querySelector(r==='x'&&!to?'[data-of="dv_to"]':'[data-of="dv_start"]');if(el){el.scrollIntoView({block:'center'});el.focus()}},50);break}
@@ -4118,7 +4119,7 @@ document.addEventListener('submit',async e=>{
 });
 
 /* ---------- boot ---------- */
-if(self.ETL_ATIS)ETL_ATIS.bind({nextField,commit:t4Commit,prefs:()=>{const u=me();return u&&u.prefs||null},ofpOf,ofpVal,ofpSet,ofps:()=>Object.values((S&&S.ofps)||{}),taxiRoutes:()=>Object.values((S&&S.taxiRt)||{}),arrApt:o=>ofpVal(o,'dv')?divTo(o):o.des,noteBtn,atcDone,noteSheet:(oid,key,wpt)=>{openNoteEditor(oid,key,wpt);noteAction('note-tab','txt')}});
+if(self.ETL_ATIS)ETL_ATIS.bind({nextField,commit:t4Commit,prefs:()=>{const u=me();return u&&u.prefs||null},ofpOf,ofpVal,ofpSet,ofps:()=>Object.values((S&&S.ofps)||{}),taxiRoutes:()=>Object.values((S&&S.taxiRt)||{}),rtSave:(apt,name,form)=>{const u=me(),nm=rtNm(name),a=rtApt(apt);if(!u||!nm)return false;emit([['taxi.route',{apt:a,name:nm,form:form==='L'?'L':'R',on:true}]]);toast(`${rtTok({name:nm,form})} – ${a||'všechna letiště'}`);return true},arrApt:o=>ofpVal(o,'dv')?divTo(o):o.des,noteBtn,atcDone,noteSheet:(oid,key,wpt)=>{openNoteEditor(oid,key,wpt);noteAction('note-tab','txt')}});
 if(PH())PH().bind({db:()=>db,online:()=>!!db&&!SIMOFF&&navigator.onLine!==false&&net.state!=='auth'&&net.state!=='local',onChange:()=>{renderPill();const sb=document.getElementById('syncbody');if(sb)sb.innerHTML=syncDetails()}});
 themeApply(themeGet());try{window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(themeGet()==='auto')themeApply('auto')})}catch(e){}
 rebuild();render();initDb();

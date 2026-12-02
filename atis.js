@@ -61,7 +61,7 @@ const DEF = {
     stand: { l: 'STAND', ph: '12', dig: 1, h: 'Stání: STAND a číslo (1 2), nebo písmeno a číslo (A 5).' }
   }
 };
-DEF.taxi.via.h = DEF.taxiA.via.h = 'Pojezdové dráhy, jak zazní: B A 1 = B, A1 – písmeno začne další dráhu, číslice patří k ní. Dvě písmena (TA): T A SPOJIT. HOLD SHORT / CROSS a dráha: 3 3. EXIT a číslo: 1 5. Pojmenovaná trasa (VENUS, blue line): čip Trasa… nad klávesnicí.';
+DEF.taxi.via.h = DEF.taxiA.via.h = 'Pojezdové dráhy, jak zazní: B A 1 = B, A1 – písmeno začne další dráhu, číslice patří k ní. Dvě písmena (TA): T A SPOJIT. HOLD SHORT / CROSS a dráha: 3 3. EXIT a číslo: 1 5. Pojmenovaná trasa: uložená se nabídne po prvním písmenu (B → BLUE LINE), jiná přes čip Trasa… nad klávesnicí.';
 const TYPE_NAME = { atis: 'ATIS (DEP i ARR)', clr: 'Odletová clearance', star: 'Příletová clearance', taxi: 'Taxi – odlet', taxiA: 'Taxi – přílet' };
 const PRESETS = {
   icao: { atis: ['info', 'time', 'app', 'rwy', 'cond', 'tl', 'wind', 'vis', 'rvr', 'wx', 'cld', 'tdp', 'qnh', 'trend'], clr: ['route', 'alt', 'sq', 'freq'], star: ['route', 'app', 'rwy'], taxi: ['rwy', 'hp', 'via'], taxiA: ['via', 'stand'] },
@@ -316,6 +316,9 @@ function apply(f, code) {
     case 'rt': { rtEnd(f); focusK(f, 'via'); f.v.via.push(rtMake('', 'R')); ACT.nm = { i: f.v.via.length - 1 }; break }
     case 'rtk': { if (!isNamed(val)) break; focusK(f, 'via'); const a = f.v.via;
       if (rtOn(f)) { a[ACT.nm.i] = val; ACT.nm = null } else if (a[a.length - 1] !== val) a.push(val); ACT.fresh = false; break }
+    case 'rtq': { const j = val.indexOf(':'), i = +val.slice(0, j), x = val.slice(j + 1), a = f.v.via;
+      if (!isNamed(x) || !(i >= 0) || i >= a.length || !a.slice(i).every(t => /^[A-Z]$/.test(t)) || !rtParse(x).n.startsWith(a.slice(i).join(''))) break;
+      focusK(f, 'via'); a.splice(i, a.length - i, x); ACT.fresh = false; break }
     case 'rtf': if (rtOn(f)) { const a = f.v.via, p = rtParse(a[ACT.nm.i]); a[ACT.nm.i] = rtMake(p.n, val === 'L' ? 'L' : 'R') } break;
     case 'rtok': rtEnd(f); break;
     case 'chip': f.v[k] = val; ACT.fresh = false; adv(f); break;
@@ -369,15 +372,48 @@ function rtUsedAll() {
 // the company list (Můj účet / Správa → Taxi trasy): { apt: '' = every airport, name, form, on }
 const rtList = () => { try { return (API && API.taxiRoutes && API.taxiRoutes()) || [] } catch (e) { return [] } };
 const rtPredOn = () => { const p = API && API.prefs && API.prefs(); return !(p && p.rtPred === false) };
-// what the keypad offers: here = saved for this airport + used here before (without the removed ones), glob = saved for every airport
+// what the keypad offers – only the saved list (Můj účet / Správa → Taxi trasy): here = this airport, glob = every airport.
+// Names typed in OFPs are not offered until somebody saves them (the keypad and the OFP page offer that).
 function rtKnown(f) {
   if (!rtPredOn()) return { here: [], glob: [] };
-  const apt = aptOf(f.o, f.key), L = rtList(), nm = t => rtParse(t).n;
+  const apt = aptOf(f.o, f.key), L = rtList(), by = (a, b) => a.name.localeCompare(b.name);
   const off = new Set(apt ? L.filter(r => !r.on && r.apt === apt).map(r => r.name) : []);
-  const here = apt ? L.filter(r => r.on && r.apt === apt).sort((a, b) => a.name.localeCompare(b.name)).map(r => rtMake(r.name, r.form)) : [];
-  for (const t of rtUsed(apt, f.o.ofpId, f.key, 12)) if (!off.has(nm(t)) && !here.some(x => nm(x) === nm(t))) here.push(t);
-  const glob = L.filter(r => r.on && !r.apt && !off.has(r.name)).sort((a, b) => a.name.localeCompare(b.name)).map(r => rtMake(r.name, r.form)).filter(x => !here.some(y => nm(y) === nm(x)));
-  return { here: here.slice(0, 12), glob };
+  const here = apt ? L.filter(r => r.on && r.apt === apt).sort(by).map(r => rtMake(r.name, r.form)) : [];
+  const glob = L.filter(r => r.on && !r.apt && !off.has(r.name)).sort(by).map(r => rtMake(r.name, r.form)).filter(x => !here.some(y => rtParse(y).n === rtParse(x).n));
+  return { here, glob };
+}
+// letters just typed as taxiways that may start a saved route: B → BLUE LINE, B L → BLUE LINE.
+// The longest run of single letters at the end that still fits wins (B O: no route "BO…", so O → ORANGE LINE).
+function rtQuick(f) {
+  const a = f.v.via || [], K = rtKnown(f), all = K.here.concat(K.glob); if (!all.length) return null;
+  let s = a.length; while (s > 0 && /^[A-Z]$/.test(a[s - 1]) && a.length - s < RT_MAX) s--;
+  for (let i = s; i < a.length; i++) { const p = a.slice(i).join(''), m = all.filter(x => rtParse(x).n.startsWith(p)); if (m.length) return { i, p, m } }
+  return null;
+}
+// a new name (typed via Trasa…) that is not in the list for this airport: the keypad and the OFP page offer to save it.
+// "Ne" is remembered on this device; a route taken off the list for the airport is not offered again.
+const RT_NO = 'etl.rtNo';
+function rtNoList() { try { const x = JSON.parse(localStorage.getItem(RT_NO) || '[]'); return Array.isArray(x) ? x : [] } catch (e) { return [] } }
+function rtNoAdd(k) { try { const l = rtNoList(); if (!l.includes(k)) l.push(k); localStorage.setItem(RT_NO, JSON.stringify(l.slice(-300))) } catch (e) { } }
+function rtAsk(f) {
+  if (!isTaxi(f) || !rtPredOn() || !API || !API.rtSave) return null;
+  const apt = aptOf(f.o, f.key); if (!apt) return null;
+  const L = rtList(), no = rtNoList(), a = f.v.via || [], typing = ACT && ACT.nm && ACT.oid === f.o.ofpId && ACT.key === f.key ? ACT.nm.i : -1;
+  for (let i = a.length - 1; i >= 0; i--) {
+    if (i === typing || !isNamed(a[i])) continue; const p = rtParse(a[i]); if (!p.n) continue;
+    if (L.some(r => r.name === p.n && (r.apt === apt || (!r.apt && r.on))) || no.includes(apt + '|' + p.n)) continue;
+    return { apt, name: p.n, form: p.f, tok: a[i] };
+  }
+  return null;
+}
+const rtAskKey = q => q.apt + '|' + q.name + '|' + q.form;
+function rtSaveKey(v) { const [apt, name, form] = String(v).split('|'); return !!(API && API.rtSave && API.rtSave(apt, name, form === 'L' ? 'L' : 'R')) }
+// under the taxi field on the OFP page: a quiet line, never in the way of the keypad
+function rtAskHTML(f) {
+  const q = rtAsk(f); if (!q) return '';
+  const o = esc(f.o.ofpId), k = esc(f.key), v = esc(rtAskKey(q));
+  return `<div class="rt-ask"><span>Uložit ${rtMark(q.tok)}<b>${esc(q.tok)}</b> do tras ${esc(q.apt)}? Příště se nabídne po prvním písmenu.</span>
+    <span class="rt-ask-b"><button type="button" class="btn sm" data-ak-rts="${v}" data-ak-o="${o}" data-ak-f="${k}">Uložit</button><button type="button" class="linkbtn" data-ak-rtno="${v}" data-ak-o="${o}" data-ak-f="${k}">Ne</button></span></div>`;
 }
 // the row above the keypad in VIA: routes of the airport + "Trasa…"; while a name is typed: ✓, its form and the saved names
 // that start the same (B → BLUE LINE) – a tap writes the whole name and its form and goes back to the taxiways
@@ -394,9 +430,13 @@ function rtChips(f, ch, nm) {
     if (b.length) h += `<span class="ak-cl">${a.length ? 'Všude:' : 'Trasy:'}</span>` + b.map(kchip).join('');
     return h;
   }
-  const ks = K.here.filter(x => !f.v.via.includes(x)).slice(0, 8);
-  if (ks.length) ch += `<span class="ak-cl">Trasy na ${esc(apt)}:</span>` + ks.map(kchip).join('');
-  return ch + `<button type="button" class="ak-chip q" data-ak="rt:">${RT_ICON}Trasa…<small>VENUS, blue line</small></button>`;
+  // classic keypad: the letters just typed may be a saved route – one tap swaps them for it (B → BLUE LINE)
+  const Q = rtQuick(f);
+  if (Q) ch = `<span class="ak-cl">${esc(Q.p)} →</span>` + Q.m.map(x => `<button type="button" class="ak-chip rtk rtq" data-ak="rtq:${Q.i}:${esc(x)}">${rtMark(x)}${esc(x)}</button>`).join('') + ch;
+  ch += `<button type="button" class="ak-chip q" data-ak="rt:">${RT_ICON}Trasa…<small>${K.here.length || K.glob.length ? 'uložené i nová' : 'VENUS, blue line'}</small></button>`;
+  const A = rtAsk(f);
+  if (A) ch += `<button type="button" class="ak-chip sv" data-ak="rts:${esc(rtAskKey(A))}">☆ Uložit ${esc(A.tok)}<small>do tras ${esc(A.apt)}</small></button>`;
+  return ch;
 }
 function backspace(f, k) {
   if (rtOn(f)) { const a = f.v.via, i = ACT.nm.i, p = rtParse(a[i]); if (p.n) a[i] = rtMake(p.n.slice(0, -1), p.f); else { a.splice(i, 1); ACT.nm = null } return }
@@ -716,6 +756,7 @@ function field(o, key, locked) {
     <div class="atf-note" data-keep><input type="text" id="${id}-nt" data-ak-note="${key}" data-ak-o="${esc(o.ofpId)}" value="${esc(st.note)}" placeholder="Poznámka klávesnicí iPadu, jen výjimečně" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Poznámka ${esc(F0.title)}"></div>
     ${F0.type === 'atis' ? `<div class="ak-rems" id="${id}-rm">${remsHTML(f)}</div>` : ''}
     <div class="atf-out" id="${id}-out">${outHTML(f)}</div>
+    ${isTaxi(f) ? `<div class="rt-ask-w" id="${id}-ra">${rtAskHTML(f)}</div>` : ''}
     ${F0.type === 'atis' ? `<div class="atf-prev" id="${id}-pv">${prevHTML(f)}</div>` : ''}</div>`;
 }
 function refreshField(oid, key) {
@@ -724,6 +765,7 @@ function refreshField(oid, key) {
   const tm = document.getElementById(id + '-tm'); if (tm) tm.innerHTML = timeHTML(f);
   const out = document.getElementById(id + '-out'); if (out) out.innerHTML = outHTML(f);
   const pv = document.getElementById(id + '-pv'); if (pv) pv.innerHTML = prevHTML(f);
+  const ra = document.getElementById(id + '-ra'); if (ra) ra.innerHTML = rtAskHTML(f);
   const nt = document.getElementById(id + '-nt'); if (nt && document.activeElement !== nt && nt.value !== f.st.note) nt.value = f.st.note;
 }
 
@@ -951,6 +993,7 @@ function press(code) {
   const f = ctxOf(ACT.oid, ACT.key); if (!f) { close(); return }
   if (ACT.mode === 'note') { notePress(f, code); return }
   if (code === 'done') { close(); return }
+  if (code.startsWith('rts:')) { const [apt, name] = code.slice(4).split('|'); HINT = rtSaveKey(code.slice(4)) ? `${name} uložena do tras ${apt} – příště se nabídne po prvním písmenu.` : 'Uložit trasu jde po přihlášení.'; refreshField(f.o.ofpId, f.key); renderDock(); return }
   if (code === 'next') { if (rtOn(f)) { rtEnd(f); save(f.o, f.key, { v: f.v, note: f.st.note, prev: f.prev }) } const j = nextIdx(f); if (j < 0) { close(); return } setSlot(f, j); refreshField(f.o.ofpId, f.key); renderDock(); return }
   apply(f, code);
   save(f.o, f.key, { v: f.v, note: f.st.note, prev: f.prev });
@@ -1187,6 +1230,11 @@ function bind(api) {
       if (f && isTaxi(f) && isNamed(f.v.via[i])) { ACT.nm = { i }; ACT.fresh = false; refreshField(ACT.oid, ACT.key); renderDock() }
       return;
     }
+    const ra = e.target.closest('[data-ak-rts],[data-ak-rtno]');
+    if (ra) {
+      if (ra.dataset.akRts) { if (!rtSaveKey(ra.dataset.akRts)) return } else rtNoAdd(ra.dataset.akRtno.split('|').slice(0, 2).join('|'));
+      refreshField(ra.dataset.akO, ra.dataset.akF); if (ACT && !ACT.mode) renderDock(); return;
+    }
     const b = e.target.closest('[data-ak],[data-ak-slot],[data-ak-rem],[data-ak-new],[data-ak-mv],[data-ak-preset]'); if (!b || b.disabled) return;
     if (b.dataset.ak != null) { press(b.dataset.ak); return }
     if (b.dataset.akSlot != null) { open(b.dataset.akO, b.dataset.akF, +b.dataset.akSlot); return }
@@ -1235,6 +1283,6 @@ return {
   // the sheet closes: a keypad for one of its fields goes too
   closeNum: () => { if (ACT && ACT.mode === 'num' && !numEl(ACT)) close() },
   // for tests
-  _: { DEF, PRESETS, presetCfg, sanitize, empty, slotsOf, fmtSlot, outSlot, atomsStr, apply, setSlot, firstEmpty, nextIdx, fmtRoute, okDigit, fmtTrend, fmtVia, isNamed, rtParse, rtKnown, rtChips, rtUsed, atcType, atcBack, atcCommit, atcGuide, atcOrder, noteFreq, fmtFreq, get ACT() { return ACT }, set ACT(x) { ACT = x }, get API() { return API }, get HINT() { return HINT } }
+  _: { DEF, PRESETS, presetCfg, sanitize, empty, slotsOf, fmtSlot, outSlot, atomsStr, apply, setSlot, firstEmpty, nextIdx, fmtRoute, okDigit, fmtTrend, fmtVia, isNamed, rtParse, rtKnown, rtQuick, rtAsk, rtChips, rtUsed, atcType, atcBack, atcCommit, atcGuide, atcOrder, noteFreq, fmtFreq, get ACT() { return ACT }, set ACT(x) { ACT = x }, get API() { return API }, get HINT() { return HINT } }
 };
 })();
