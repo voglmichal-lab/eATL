@@ -1,5 +1,5 @@
 /* build stamp – must match version.js; the app warns about a partial upload */
-:root{--etl-build:"0.7.39"}
+:root{--etl-build:"0.7.40"}
 /* publish skeleton equivalents (the demo ran inside a host page that provided these) */
 :root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -524,6 +524,7 @@ table.ftl-duties td,table.ftl-tab td{vertical-align:top}
 .ak-title{font-family:var(--f-display);font-weight:700;font-size:1.2rem;letter-spacing:.04em;white-space:nowrap}
 .ak-hint{color:var(--key-muted);font-size:.93rem;flex:1 1 280px;min-width:0}
 .ak-hint.warn{color:var(--caution)}
+.ak-hint:empty{display:none}
 .ak-chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .ak-cl{color:var(--key-muted);font-size:.85rem;margin-right:2px}
 .ak-chip{min-height:42px;padding:0 16px;border-radius:999px;border:0;background:var(--key-hi);color:var(--key-ink);font-family:var(--f-mono);font-size:1rem;font-weight:600;cursor:pointer;touch-action:manipulation}

@@ -61,7 +61,7 @@ const DEF = {
     stand: { l: 'STAND', ph: '12', dig: 1, h: 'Stání: STAND a číslo (1 2), nebo písmeno a číslo (A 5).' }
   }
 };
-DEF.taxi.via.h = DEF.taxiA.via.h = 'Pojezdové dráhy, jak zazní: B A 1 = B, A1 – písmeno začne další dráhu, číslice patří k ní. Dvě písmena (TA): T A SPOJIT. HOLD SHORT / CROSS a dráha: 3 3. EXIT a číslo: 1 5. Pojmenovaná trasa: uložená se nabídne po prvním písmenu (B → BLUE LINE), jiná přes čip Trasa… nad klávesnicí.';
+// VIA and the route name have no standing help text: the keypad and the chips above it say enough (warnings still show)
 const TYPE_NAME = { atis: 'ATIS (DEP i ARR)', clr: 'Odletová clearance', star: 'Příletová clearance', taxi: 'Taxi – odlet', taxiA: 'Taxi – přílet' };
 const PRESETS = {
   icao: { atis: ['info', 'time', 'app', 'rwy', 'cond', 'tl', 'wind', 'vis', 'rvr', 'wx', 'cld', 'tdp', 'qnh', 'trend'], clr: ['route', 'alt', 'sq', 'freq'], star: ['route', 'app', 'rwy'], taxi: ['rwy', 'hp', 'via'], taxiA: ['via', 'stand'] },
@@ -433,7 +433,7 @@ function rtChips(f, ch, nm) {
   // classic keypad: the letters just typed may be a saved route – one tap swaps them for it (B → BLUE LINE)
   const Q = rtQuick(f);
   if (Q) ch = `<span class="ak-cl">${esc(Q.p)} →</span>` + Q.m.map(x => `<button type="button" class="ak-chip rtk rtq" data-ak="rtq:${Q.i}:${esc(x)}">${rtMark(x)}${esc(x)}</button>`).join('') + ch;
-  ch += `<button type="button" class="ak-chip q" data-ak="rt:">${RT_ICON}Trasa…<small>${K.here.length || K.glob.length ? 'uložené i nová' : 'VENUS, blue line'}</small></button>`;
+  ch += `<button type="button" class="ak-chip q" data-ak="rt:">${RT_ICON}Trasa…</button>`;
   const A = rtAsk(f);
   if (A) ch += `<button type="button" class="ak-chip sv" data-ak="rts:${esc(rtAskKey(A))}">☆ Uložit ${esc(A.tok)}<small>do tras ${esc(A.apt)}</small></button>`;
   return ch;
@@ -860,7 +860,7 @@ function renderDock() {
   if (ACT.s < 0 || ACT.s >= f.L.length) ACT.s = 0;
   const s = f.L[ACT.s], k = s.k, d = dockEl(), kind = ctxKind(f, k), ON = onSet(f, k, kind);
   d.querySelector('#ak-title').textContent = FIELDS[f.key].title + ' · ' + s.l;
-  const hint = d.querySelector('#ak-hint'); hint.textContent = HINT || s.h; hint.classList.toggle('warn', !!HINT);
+  const hint = d.querySelector('#ak-hint'); hint.textContent = HINT || s.h || ''; hint.classList.toggle('warn', !!HINT);
   let ch = ''; const g = s.ghost ? ghostVal(f, k) : '';
   if (g && f.v[k] !== g) ch += `<button type="button" class="ak-chip ok" data-ak="gh:">✓ ${esc(fmtSlot(k, g, false))}<small>${GHOST_TAG[s.ghost][1]}</small></button>`;
   const fx = fixVal(f, k);
@@ -874,7 +874,7 @@ function renderDock() {
   if (ACT.newAtis && f.type === 'atis') ch = `<button type="button" class="ak-chip pre" data-ak="clean:">Celý jiný<small>smazat hodnoty z ${esc(ACT.newAtis)}</small></button>` + ch;
   const NM = isTaxi(f) && k === 'via' && rtOn(f);
   if (isTaxi(f) && k === 'via') ch = rtChips(f, ch, NM);
-  if (NM) { d.querySelector('#ak-title').textContent = FIELDS[f.key].title + ' · NÁZEV TRASY'; if (!HINT) hint.textContent = rtPredOn() ? 'Název, jak zazní: V E N U S, i s číslicemi (A A 1). Uložená trasa se nabídne po prvním písmenu (B → BLUE LINE). Pojezdové dráhy dál po ✓.' : 'Název, jak zazní: V E N U S, i s číslicemi (A A 1). Barevná čára: B L U E a … LINE. Pojezdové dráhy dál po ✓.' }
+  if (NM) d.querySelector('#ak-title').textContent = FIELDS[f.key].title + ' · NÁZEV TRASY';
   d.querySelector('#ak-chips').innerHTML = ch;
   const ctx = d.querySelector('#ak-ctx');
   if (kind === 'abc') {

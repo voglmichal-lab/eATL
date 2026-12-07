@@ -147,6 +147,16 @@ Vloží 7 letů ze stránek 600227–600229 včetně paliva, PF, security prohl�
 3. Zkontrolujte tabulku proti papíru, nechte zaškrtnutý přechodový bod a podepište. Po vložení musí sedět
    TTAF 4569:10 a cykly 3408 (součet na str. 600229). Podruhé stejné stránky vložit nejde.
 
+### Další stránky OK-UFF z papíru (25. 11.–6. 12. 2026, od 0.7.40)
+Správa → **Lety z papíru** → *Vložit lety OK-UFF z papíru (25. 11.–6. 12., str. 600237–600248)* – 30 letů,
+posádky PEHA / JIDR (25. 11.–1. 12.) a KAPF / MABO (2.–6. 12.). Přechodový bod se nemění, lety navazují na e-deník.
+- Dialog porovná TTAF a cykly v e-deníku před 25. 11. s Carried forward na str. 600237 (4587:10 · 3422).
+  Když nesedí, ukáže rozdíl – nejspíš v e-deníku chybí dřívější lety; ty vložte nejdřív.
+- Chyba na papíře: str. 600247 má Carried forward cyklů 3445 místo 3448. E-deník počítá z přistání:
+  po str. 600248 má TTAF 4623:55 a 3452 cyklů (papír 3449).
+- Odmrazování před 1. letem 25. 11. (05:15 UTC, Type I, 40/60) je v poznámce letu.
+- Při číslování stránek jako na papíře dialog upozorní, když by se čísla elektronických a papírových stránek opakovala.
+
 ## Olej
 Olej se zapisuje v litrech, zvlášť motor L a P (APU se nepíše). V ATL patří k letu, před kterým byl doplněn.
 - **Posádka mezi lety** napíše doplněný olej do kroku 2 *Palivo a olej před odletem* dalšího letu.

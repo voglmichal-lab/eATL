@@ -1064,9 +1064,56 @@ const PAPER_UFF=[
     {fno:'SUA6L',from:'EGLC',to:'LIML',out:'09:10',off:'09:30',on:'11:00',in:'11:05',app:'ILS',pf:'sic',fuelMin:3865,fuelUp:1000,fuelBlk:4500,fuelRem:2300,fuelBurn:2200,oil:'',sec:'07:30',rep:'07:00'},
     {fno:'SUA6A',from:'LIML',to:'LIRA',out:'11:45',off:'12:00',on:'12:40',in:'12:50',app:'ILS',pf:'pic',fuelMin:2997,fuelUp:1000,fuelBlk:4000,fuelRem:2700,fuelBurn:1300,oil:'',sec:'11:15'},
     {fno:'SUA6R',from:'LIRA',to:'LKPR',out:'17:50',off:'18:00',on:'19:30',in:'19:35',app:'ILS',pf:'sic',fuelMin:3981,fuelUp:1401,fuelBlk:5000,fuelRem:2800,fuelBurn:2200,oil:'',sec:'14:00'}]}];
+// OK-UFF pages 600237–600248 (25. 11.–6. 12.): paper continued after the e-log start; cf = paper carried forward of the first page
+const PAPER_UFF2=[
+  {page:'600237',date:'2026-11-25',pic:'PEHA',sic:'JIDR',legs:[
+    {fno:'SUA6L',from:'LKPR',to:'LIML',out:'05:00',off:'05:20',on:'06:35',in:'06:40',app:'ILS',pf:'pic',fuelMin:3828,fuelUp:1590,fuelBlk:5000,fuelRem:3000,fuelBurn:2000,oil:'',sec:'04:45',rep:'04:00',note:'Odmrazování 05:15 UTC, Type I, 40/60'},
+    {fno:'SUA6C',from:'LIML',to:'EGLC',out:'08:10',off:'08:25',on:'10:00',in:'10:10',app:'ILS',pf:'pic',fuelMin:4052,fuelUp:1151,fuelBlk:4800,fuelRem:2400,fuelBurn:2400,oil:'',sec:'07:00'},
+    {fno:'SUA6X',from:'EGLC',to:'EDDF',out:'11:10',off:'11:15',on:'12:10',in:'12:20',app:'ILS',pf:'sic',fuelMin:3069,fuelUp:1000,fuelBlk:4000,fuelRem:2500,fuelBurn:1500,oil:'',sec:'10:20'}]},
+  {page:'600238',date:'2026-11-26',pic:'PEHA',sic:'JIDR',legs:[
+    {fno:'SUA6R',from:'EDDF',to:'LKPR',out:'06:10',off:'06:20',on:'07:00',in:'07:10',app:'ILS',pf:'pic',fuelMin:3035,fuelUp:1000,fuelBlk:4000,fuelRem:2900,fuelBurn:1100,oil:'',sec:'05:40',rep:'04:45'},
+    {fno:'SUA6X',from:'LKPR',to:'ELLX',out:'11:15',off:'11:25',on:'12:20',in:'12:25',app:'ILS',pf:'sic',fuelMin:3115,fuelUp:800,fuelBlk:4100,fuelRem:2300,fuelBurn:1800,oil:'0.2 / 0',sec:'10:00'},
+    {fno:'SUA6N',from:'ELLX',to:'LFMN',out:'14:10',off:'14:20',on:'15:30',in:'15:40',app:'RNP',pf:'pic',fuelMin:3366,fuelUp:1000,fuelBlk:4100,fuelRem:2500,fuelBurn:1600,oil:'',sec:'12:40'}]},
+  {page:'600239',date:'2026-11-27',pic:'PEHA',sic:'JIDR',legs:[
+    {fno:'SUA6R',from:'LFMN',to:'LSZH',out:'10:30',off:'10:35',on:'11:30',in:'11:40',app:'ILS',pf:'sic',fuelMin:3341,fuelUp:1000,fuelBlk:4200,fuelRem:2700,fuelBurn:1500,oil:'',sec:'09:40',rep:'09:25'},
+    {fno:'SUA6N',from:'LSZH',to:'LFMN',out:'13:05',off:'13:10',on:'14:00',in:'14:10',app:'RNP',pf:'pic',fuelMin:3325,fuelUp:850,fuelBlk:4200,fuelRem:2700,fuelBurn:1500,oil:'',sec:'12:00'},
+    {fno:'SUA6X',from:'LFMN',to:'ELLX',out:'14:45',off:'14:50',on:'15:55',in:'16:05',app:'ILS',pf:'sic',fuelMin:3425,fuelUp:900,fuelBlk:4200,fuelRem:2200,fuelBurn:2000,oil:'',sec:'14:20'},
+    {fno:'SUA6F',from:'ELLX',to:'EGLF',out:'16:45',off:'16:55',on:'18:00',in:'18:10',app:'ILS',pf:'pic',fuelMin:3574,fuelUp:1305,fuelBlk:4500,fuelRem:2800,fuelBurn:1700,oil:'',sec:'16:15'}]},
+  {page:'600240',date:'2026-11-28',pic:'PEHA',sic:'JIDR',legs:[
+    {fno:'SUA6B',from:'EGLF',to:'LFPB',out:'13:55',off:'14:00',on:'14:40',in:'14:50',app:'ILS',pf:'sic',fuelMin:3159,fuelUp:700,fuelBlk:4000,fuelRem:2600,fuelBurn:1400,oil:'',sec:'12:45',rep:'12:30'}]},
+  {page:'600241',date:'2026-11-29',pic:'PEHA',sic:'JIDR',legs:[
+    {fno:'SUA6W',from:'LFPB',to:'EGGW',out:'08:55',off:'09:05',on:'09:45',in:'10:00',app:'ILS',pf:'pic',fuelMin:2505,fuelUp:800,fuelBlk:4000,fuelRem:2400,fuelBurn:1600,oil:'',sec:'08:10',rep:'08:00'},
+    {fno:'SUA6A',from:'EGGW',to:'LEPA',out:'12:10',off:'12:15',on:'14:10',in:'14:20',app:'ILS',pf:'sic',fuelMin:4272,fuelUp:1500,fuelBlk:5000,fuelRem:2200,fuelBurn:2800,oil:'',sec:'10:10'},
+    {fno:'SUA6R',from:'LEPA',to:'LEVC',out:'15:00',off:'15:10',on:'15:40',in:'15:50',app:'ILS',pf:'pic',fuelMin:2790,fuelUp:700,fuelBlk:3300,fuelRem:2300,fuelBurn:1000,oil:'',sec:'14:30'},
+    {fno:'SUA6G',from:'LEVC',to:'LEMG',out:'16:20',off:'16:25',on:'17:10',in:'17:25',app:'ILS',pf:'sic',fuelMin:2887,fuelUp:700,fuelBlk:3600,fuelRem:2100,fuelBurn:1500,oil:'',sec:'16:00'}]},
+  {page:'600242',date:'2026-11-30',pic:'PEHA',sic:'JIDR',legs:[
+    {fno:'SUA6M',from:'LEMG',to:'EHAM',out:'09:00',off:'09:10',on:'11:55',in:'12:10',app:'ILS',pf:'pic',fuelMin:5172,fuelUp:2748,fuelBlk:6600,fuelRem:2700,fuelBurn:3900,oil:'',sec:'08:20',rep:'08:00'},
+    {fno:'SUA6N',from:'EHAM',to:'LFMN',out:'13:15',off:'13:20',on:'14:50',in:'14:55',app:'RNP',pf:'sic',fuelMin:3945,fuelUp:1100,fuelBlk:4600,fuelRem:2550,fuelBurn:2050,oil:'',sec:'12:30'}]},
+  {page:'600243',date:'2026-12-01',pic:'PEHA',sic:'JIDR',legs:[
+    {fno:'SUA6Z',from:'LFMN',to:'LZKZ',out:'08:35',off:'08:45',on:'10:30',in:'10:35',app:'ILS',pf:'pic',fuelMin:4012,fuelUp:1400,fuelBlk:5000,fuelRem:2300,fuelBurn:2700,oil:'',sec:'07:45',rep:'07:10'},
+    {fno:'SUA6R',from:'LZKZ',to:'LKPR',out:'11:30',off:'11:35',on:'12:25',in:'12:35',app:'ILS',pf:'sic',fuelMin:3516,fuelUp:1001,fuelBlk:4000,fuelRem:2600,fuelBurn:1400,oil:'',sec:'10:45'}]},
+  {page:'600244',date:'2026-12-02',pic:'KAPF',sic:'MABO',legs:[
+    {fno:'SUA6A',from:'LKPR',to:'LEPA',out:'16:15',off:'16:25',on:'18:15',in:'18:25',app:'ILS',pf:'sic',fuelMin:4625,fuelUp:1505,fuelBlk:5100,fuelRem:2400,fuelBurn:2700,oil:'',sec:'15:30',rep:'15:15'}]},
+  {page:'600245',date:'2026-12-03',pic:'KAPF',sic:'MABO',legs:[
+    {fno:'SUA6C',from:'LEPA',to:'EGLC',out:'08:50',off:'09:00',on:'11:10',in:'11:20',app:'ILS',pf:'pic',fuelMin:4764,fuelUp:1901,fuelBlk:5700,fuelRem:2300,fuelBurn:3400,oil:'',sec:'08:30',rep:'08:15'},
+    {fno:'SUA6H',from:'EGLC',to:'EHAM',out:'17:40',off:'17:45',on:'18:25',in:'19:00',app:'ILS',pf:'sic',fuelMin:2859,fuelUp:800,fuelBlk:3600,fuelRem:2200,fuelBurn:1400,oil:'',sec:'11:30'},
+    {fno:'SUA6C',from:'EHAM',to:'EDLN',out:'19:25',off:'19:30',on:'19:50',in:'19:55',app:'ILS',pf:'pic',fuelMin:2357,fuelUp:600,fuelBlk:3000,fuelRem:2300,fuelBurn:700,oil:'',sec:'19:10'}]},
+  {page:'600246',date:'2026-12-04',pic:'KAPF',sic:'MABO',legs:[
+    {fno:'SUA6C',from:'EDLN',to:'EGLC',out:'14:45',off:'14:55',on:'15:35',in:'15:40',app:'ILS',pf:'pic',fuelMin:2906,fuelUp:600,fuelBlk:3300,fuelRem:1800,fuelBurn:1500,oil:'',sec:'13:30',rep:'13:15'},
+    {fno:'SUA6A',from:'EGLC',to:'LEPA',out:'16:20',off:'16:30',on:'18:15',in:'18:25',app:'ILS',pf:'sic',fuelMin:4120,fuelUp:1900,fuelBlk:5000,fuelRem:2300,fuelBurn:2700,oil:'',sec:'15:40'},
+    {fno:'SUA6B',from:'LEPA',to:'LEIB',out:'19:00',off:'19:10',on:'19:30',in:'19:40',app:'ILS',pf:'pic',fuelMin:2250,fuelUp:408,fuelBlk:3000,fuelRem:2200,fuelBurn:800,oil:'',sec:'18:30'}]},
+  {page:'600247',date:'2026-12-05',pic:'KAPF',sic:'MABO',legs:[
+    {fno:'SUA6G',from:'LEIB',to:'LSGG',out:'11:05',off:'11:15',on:'12:40',in:'12:50',app:'ILS',pf:'sic',fuelMin:4240,fuelUp:1504,fuelBlk:4700,fuelRem:2400,fuelBurn:2300,oil:'',sec:'10:40',rep:'10:15'},
+    {fno:'SUA6A',from:'LSGG',to:'EVRA',out:'14:00',off:'14:05',on:'16:40',in:'16:50',app:'ILS',pf:'pic',fuelMin:5153,fuelUp:2100,fuelBlk:6000,fuelRem:2100,fuelBurn:3900,oil:'',sec:'12:55'}]},
+  {page:'600248',date:'2026-12-06',pic:'KAPF',sic:'MABO',legs:[
+    {fno:'SUA6G',from:'EVRA',to:'LSGG',out:'13:05',off:'13:15',on:'15:45',in:'15:55',app:'ILS',pf:'sic',fuelMin:5093,fuelUp:2104,fuelBlk:5800,fuelRem:2000,fuelBurn:3800,oil:'',sec:'12:40',rep:'12:25'},
+    {fno:'SUA6Z',from:'LSGG',to:'LIPZ',out:'17:00',off:'17:05',on:'17:50',in:'18:00',app:'ILS',pf:'pic',fuelMin:3402,fuelUp:1200,fuelBlk:4000,fuelRem:2900,fuelBurn:1100,oil:'',sec:'16:00'}]}];
 const PAPER_SETS={
   wnd:{reg:'OK-WND',span:'10.–13. 11.',from:'2026-11-10',to:'2026-11-13',pages:PAPER_WND,open:{air:3166*60+15,cyc:2043,date:'2026-11-10',lastPaper:'800150'},test:true},
-  uff:{reg:'OK-UFF',span:'15.–17. 11.',from:'2026-11-15',to:'2026-11-17',pages:PAPER_UFF,open:{air:4560*60+45,cyc:3401,date:'2026-11-15',lastPaper:'600226'}}};
+  uff:{reg:'OK-UFF',span:'15.–17. 11.',from:'2026-11-15',to:'2026-11-17',pages:PAPER_UFF,open:{air:4560*60+45,cyc:3401,date:'2026-11-15',lastPaper:'600226'}},
+  // a later batch: no new transition point – it must follow on from the flights already in the log (cf = Carried forward of its first page)
+  uff2:{reg:'OK-UFF',span:'25. 11.–6. 12.',from:'2026-11-25',to:'2026-12-06',pages:PAPER_UFF2,cf:{air:4587*60+10,cyc:3422},
+    note:'Na papíře má str. 600247 Carried forward cyklů 3445 místo 3448 (opsané z Carried forward str. 600246, ne z Total). E-deník počítá z přistání: po str. 600248 bude mít 3452 cyklů, papír 3449.'}};
 const deacc=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
 // crew code from the paper (PENA) → the one pilot whose name gives it (PEtr NAvrátil or NAvrátil PEtr)
 function crewCodeGuess(code,list){const c=deacc(code);const hit=list.filter(x=>{const w=deacc(x.name).split(/\s+/).filter(Boolean);if(w.length<2)return false;const f=w[0],l=w[w.length-1];
@@ -1083,6 +1130,11 @@ function openPaperSeed(id){
   const nos=set.pages.map(p=>p.page),pgTxt=nos[0]+(nos.length>1?'–'+nos[nos.length-1]:'');const n=set.pages.reduce((a,pg)=>a+pg.legs.length,0);
   const done=paperDone(set,ac),exist=ac.legs.filter(l=>!l.void&&l.date>=set.from&&l.date<=set.to),wipe=canDel(u);
   const o=set.open,before=String(+nos[0]-1);
+  // a later batch must follow on: the log's hours and cycles before its first day = the paper Carried forward
+  let cont='';if(set.cf){const prior=ac.legs.filter(l=>!l.void&&l.state!=='open'&&l.date<set.from),last=prior[prior.length-1];
+    const air=last?last.ttaf:(ac.openAir||0),cyc=last?last.tcyc:(ac.openCyc||0),da=set.cf.air-air,dc=set.cf.cyc-cyc;
+    cont=!da&&!dc?`<div class="warnline ok">Navazuje: e-deník má před ${fmtDate(set.from)} TTAF ${hm(air)} · cykly ${cyc}, stejně jako Carried forward na str. ${nos[0]}.</div>`
+      :`<div class="warnline warn"><b>Nenavazuje.</b> <span>E-deník má před ${fmtDate(set.from)} TTAF ${hm(air)} · cykly ${cyc}.</span>${last?` <span>Poslední let v e-deníku: ${fmtDate(last.date)}, str. ${esc(last.page)}.</span>`:''} <span>Papír na str. ${nos[0]}: ${hm(set.cf.air)} · ${set.cf.cyc} – rozdíl ${da<0?'−':''}${hm(Math.abs(da))} h a ${dc} cyklů.</span> <span>Nejspíš v e-deníku chybí lety před ${fmtDate(set.from)} – vložte je nejdřív, jinak nebudou sedět hodiny.</span></div>`}
   const crewOf=(pg,i)=>set.test?{pic:UI.seedCrew[i].pic?UI.seedCrew[i].pic.name:'–',sic:UI.seedCrew[i].sic?UI.seedCrew[i].sic.name:'–'}:{pic:pg.pic,sic:pg.sic};
   const roleOf=c=>set.pages.some(pg=>pg.pic===c)?'velitel (PIC)':'druhý pilot (SIC)';
   openSheet(title,`<div class="warnline info">Vloží ${n} letů ze stránek ${pgTxt} jako přepis z papíru (s číslem papírové stránky). ${set.test?'Posádka je náhodná z pilotů v systému – pro každý den jedna dvojice, PF podle papíru.':'Časy, palivo, PF, security prohlídka a začátek služby jsou opsané ze stránek – zkontrolujte je proti papíru.'}</div>
@@ -1094,7 +1146,8 @@ function openPaperSeed(id){
     ${done.length?`<div class="warnline ${wipe?'caution':'warn'}"><b>Stránky ${pgTxt} už v systému jsou (${done.length} letů).</b> ${wipe?'Podruhé je vložit nejde – leda je napřed smazat (níže).':'Podruhé je vložit nejde. Smazat je jde jen v testovacím režimu.'}</div>`:''}
     ${exist.length&&!done.length&&!wipe?`<div class="warnline warn">${set.reg} už má v těchto dnech ${exist.length} let(y) v e-deníku – nejdřív zkontrolujte, že nejde o stejné lety (zneplatnit je jde v detailu letu).</div>`:''}
     ${exist.length&&wipe?F.check('f-seeddel',`Nejdřív smazat ${exist.length} let(y) ${set.reg}, které už v těch dnech jsou (testovací mazání)`,!!set.test||!!done.length):''}
-    ${F.check('f-seedopen',`Přechodový bod ${set.reg} nastavit na stav před stránkou ${nos[0]}: TTAF ${hm(o.air)}, cykly ${o.cyc}, poslední papírová stránka ${before}, datum přechodu ${fmtDate(o.date)} (teď ${hm(ac.openAir||0)} · ${ac.openCyc||0} · str. ${esc(ac.lastPaper||'–')}) – jinak by se hodiny započítaly dvakrát`,true)}`,
+    ${cont}${set.cf&&S.cfg.pageFmt!=='date'&&ac.pages.some(p=>!p.paperNo)&&+ac.nextPage<=+nos[nos.length-1]?`<div class="warnline caution">Stránky se číslují jako na papíře: další elektronická stránka ${esc(ac.reg)} dostane číslo ${esc(ac.nextPage)}, ale papír už došel do ${nos[nos.length-1]}. Čísla elektronických a papírových stránek se budou opakovat.</div>`:''}${set.note?`<div class="warnline caution">${esc(set.note)}</div>`:''}
+    ${o?F.check('f-seedopen',`Přechodový bod ${set.reg} nastavit na stav před stránkou ${nos[0]}: TTAF ${hm(o.air)}, cykly ${o.cyc}, poslední papírová stránka ${before}, datum přechodu ${fmtDate(o.date)} (teď ${hm(ac.openAir||0)} · ${ac.openCyc||0} · str. ${esc(ac.lastPaper||'–')}) – jinak by se hodiny započítaly dvakrát`,true):''}`,
     {submit:`Vložit ${n} letů`,sign:true,onSubmit:async()=>{
       const del=exist.length&&wipe&&chk('f-seeddel');
       if(done.length&&!del)fail(`Stránky ${pgTxt} už v systému jsou – podruhé je vložit nejde.`);
@@ -1107,22 +1160,24 @@ function openPaperSeed(id){
       await checkPin();
       const items=[];
       if(del)items.push(['rec.del',{keys:exist.map(l=>'leg:'+l.legId),what:`lety ${set.reg} ${set.span} před vložením z papíru`,n:exist.length,acId:ac.acId}]);
-      if(chk('f-seedopen'))items.push(['ac.upsert',{acId:ac.acId,openAir:o.air,openCyc:o.cyc,openDate:o.date,lastPaper:before}]);
+      if(o&&chk('f-seedopen'))items.push(['ac.upsert',{acId:ac.acId,openAir:o.air,openCyc:o.cyc,openDate:o.date,lastPaper:before}]);
       set.pages.forEach((pg,i)=>{let pic,sic;if(set.test){const c=UI.seedCrew[i];pic=c.pic?c.pic.userId:'';sic=c.sic?c.sic.userId:''}else{pic=map[pg.pic]||'';sic=map[pg.sic]||''}
         const picName=(S.users[pic]||{}).name||'';
         pg.legs.forEach(l=>items.push(['leg.sign',{legId:rid('leg'),acId:ac.acId,date:pg.date,kind:'CAT',fno:l.fno,from:l.from,to:l.to,out:l.out,off:l.off,on:l.on,in:l.in,ldg:1,app:l.app,
           pic,sic,sicTxt:'',ca:'',caTxt:'',pf:l.pf==='sic'&&sic?sic:pic,fuelUp:l.fuelUp,fuelBlk:l.fuelBlk,fuelMin:l.fuelMin,fuelRem:l.fuelRem,fuelBurn:l.fuelBurn,oil:l.oil,oilSvc:[],
-          rem:'Přepsáno z papírové stránky '+pg.page,nil:true,paper:{page:pg.page},split:null,...(l.rep?{rep:l.rep}:{}),
+          rem:'Přepsáno z papírové stránky '+pg.page+(l.note?' · '+l.note:''),nil:true,paper:{page:pg.page},split:null,...(l.rep?{rep:l.rep}:{}),
           sec:{time:l.sec,place:l.from,result:'NIL',notes:'Přepsáno z papírového deníku',byName:picName}}]))});
       UI.seedCrew=null;UI.acId=ac.acId;UI.tab='log';emit(items);closeSheet();render();toast(`Vloženo ${n} letů z papíru`)}});
 }
 // admin: carry over the paper history of an aircraft going electronic (not tied to the test mode)
 function paperPanel(u){
-  if(!has(u,'admin')||mode()!=='office')return '';const set=PAPER_SETS.uff;const ac=Object.values(S.ac).find(a=>a.reg===set.reg&&!a.archived);const done=paperDone(set,ac);
+  if(!has(u,'admin')||mode()!=='office')return '';
+  const row=id=>{const set=PAPER_SETS[id];const ac=Object.values(S.ac).find(a=>a.reg===set.reg&&!a.archived);const done=paperDone(set,ac);const pg=`${set.pages[0].page}–${set.pages[set.pages.length-1].page}`;
+    return `<div class="chips"><button class="btn" data-act="paper-seed" data-id="${id}">Vložit lety ${set.reg} z papíru (${set.span}, str. ${pg})</button></div>
+    <p class="muted" style="font-size:.86rem">${!ac?`Nejdřív založte letadlo ${set.reg}.`:done.length?`<span class="ann ok">vloženo</span> ${done.length} letů ze stránek ${pg}.`:'Zatím nevloženo.'}</p>`};
   return `<div class="panel adm-sec" id="adm-paper"><div class="panel-head"><div><p class="label">Přechod z papírového deníku</p><h2>Lety z papíru</h2></div></div>
     <p class="muted">Přepis papírových stránek ATL do e-deníku – s číslem papírové stránky, posádkou, časy a začátkem služby, aby navazovaly hodiny, cykly i doba služby posádek.</p>
-    <div class="chips"><button class="btn" data-act="paper-seed" data-id="uff">Vložit lety ${set.reg} z papíru (${set.span}, str. ${set.pages[0].page}–${set.pages[set.pages.length-1].page})</button></div>
-    <p class="muted" style="font-size:.86rem">${!ac?`Nejdřív založte letadlo ${set.reg}.`:done.length?`<span class="ann ok">vloženo</span> ${done.length} letů ze stránek ${set.pages[0].page}–${set.pages[set.pages.length-1].page}.`:'Zatím nevloženo.'}</p></div>`;
+    ${row('uff')}${row('uff2')}</div>`;
 }
 function testPanel(u){
   if(!has(u,'admin'))return '';const on=testOn();
