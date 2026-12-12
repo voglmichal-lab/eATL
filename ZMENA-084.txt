@@ -1,0 +1,21 @@
+eTechLog – změna Z-084
+Verze: 0.7.46 (navazuje na Z-083 / 0.7.45)
+
+V Supabase se nic nespouští. config.js se nemění.
+
+ATC instrukce – RATE
+- Po dopsání hladiny za CLB / DES (CLB FL240, DES 5000) se rozsvítí +/−, pod ním je napsané RATE.
+- Ťuknutí zapíše za hladinu „RATE +“; čísla se píšou mezi RATE a znaménko: CLB FL240 RATE 2000+ (or greater).
+- Další ťuknutí na +/−: + → − (or less) → bez znaménka → +.
+- ⌫ maže číslice, pak celé RATE. RATE bez čísla se nezapíše (Přidat › zapíše jen CLB FL240).
+
+ATC instrukce – CROSS (bod v hladině)
+- Nová klávesa CROSS (vlevo dole, ABC je proto užší). Po ní se nabídnou body tratě (jako u DCT), jiný bod se napíše písmeny.
+- Pak hladina (FL a číslo) nebo výška: CROSS LANUX FL280.
+- Za hladinou svítí +/− s popisem „or above / below“: + = at or above, − = at or below.
+- Dá se psát za jinou instrukcí: DES FL240 CROSS LANUX FL280- (descend FL240, cross LANUX at or below FL280).
+- „Level by“ (reach FL350 by MOROK) jde zapsat jako CLB FL350 CROSS MOROK FL350.
+
++/− za jiným číslem (MAINT FL150, RATE napsané písmeny) funguje jako dřív: + / - / nic.
+
+Návrat na předchozí verzi: nahrát všechny soubory z eatl-Z-083-v0.7.45.zip. Zapsané instrukce zůstanou jako text.

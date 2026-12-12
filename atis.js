@@ -835,10 +835,10 @@ const GOF = {}, AOF = {};
 for (const [g, xs] of [['apr', ['ILS', 'RNP', 'LOC', 'VOR', 'NDB', 'VISUAL', 'CIRCL', 'CAT II']], ['var', ['Z', 'Y', 'X']], ['side', ['L', 'C', 'R']], ['rwyc', ['STAV RWY']],
   ['wind', ['VRB', 'G', 'V']], ['vis', ['CAVOK', '9999', 'RVR']], ['cld', ['FEW', 'SCT', 'BKN', 'OVC', 'NSC', 'CB', 'TCU', 'VV']], ['trend', ['TEMPO', 'BECMG', 'NOSIG']],
   ['wx', ['JEVY', 'NSW', '−', '+', 'VC', 'SH', 'TS', 'RA', 'SN', 'DZ', 'FZ', 'GR', 'BR', 'FG', 'HZ', 'PL']]]) xs.forEach(x => GOF[x] = g);
-for (const [g, xs] of [['lvl', ['CLB', 'DES', 'FL', 'MAINT', 'EXPECT']], ['lat', ['HDG', 'DCT', 'LEFT', 'RIGHT', 'HOLD', 'OWN NAV']], ['spd', ['SPD', 'M.']], ['com', ['FREQ', 'QNH', 'SQ']]]) xs.forEach(x => AOF[x] = g);
+for (const [g, xs] of [['lvl', ['CLB', 'DES', 'FL', 'MAINT', 'EXPECT', 'CROSS']], ['lat', ['HDG', 'DCT', 'LEFT', 'RIGHT', 'HOLD', 'OWN NAV']], ['spd', ['SPD', 'M.']], ['com', ['FREQ', 'QNH', 'SQ']]]) xs.forEach(x => AOF[x] = g);
 function grpOf(code) {
   const i = String(code).indexOf(':'); if (i < 0) return ''; const p = code.slice(0, i), t = code.slice(i + 1);
-  if (p === 'rc' || p === 'rd' || p === 'rp') return 'rwyc'; if (p === 'wx') return 'wx'; if (p === 'at') return AOF[t] || ''; if (p === 'tok' || p === 'tr') return GOF[t] || ''; return '';
+  if (p === 'rc' || p === 'rd' || p === 'rp') return 'rwyc'; if (p === 'wx') return 'wx'; if (p === 'at') return AOF[t] || ''; if (p === 'pm') return 'lvl'; if (p === 'tok' || p === 'tr') return GOF[t] || ''; return '';
 }
 // which groups belong to the box being typed (no entry = all of them)
 // dimming only where it helps: approach and runway, and the number-only boxes (TL, T/Td, QNH); in wind, visibility,
@@ -1055,7 +1055,7 @@ function press(code) {
 // ---------- ATC instructions in flight: nav log notes on the same keypad, each one stamped with the UTC time ----------
 // stored like the notes of 0.6.13 ("a · b · c" under w<i>_note), so the PDF and an older version show them unchanged
 const NOTE_SEP = ' · ';
-const ATC_W = ['CLB', 'DES', 'HDG', 'DCT', 'LEFT', 'RIGHT', 'SPD', 'FREQ', 'QNH', 'SQ', 'HOLD', 'EXPECT', 'MAINT', 'OWN NAV'];
+const ATC_W = ['CLB', 'DES', 'HDG', 'DCT', 'LEFT', 'RIGHT', 'SPD', 'FREQ', 'QNH', 'SQ', 'HOLD', 'EXPECT', 'MAINT', 'OWN NAV', 'CROSS', 'RATE'];
 const ATC_TOK = [['CLB', 'climb'], ['DES', 'descend'], ['FL', 'flight level'], ['HDG', 'heading'], ['DCT', 'direct to', null, 0, 'kdct'],
   ['LEFT', 'turn left'], ['RIGHT', 'turn right'], ['SPD', 'speed kt'], ['M.', 'mach'], ['FREQ', 'contact', null, 0, 'kfreq'],
   ['QNH', ''], ['SQ', 'squawk'], ['HOLD', 'holding'], ['EXPECT', ''], ['MAINT', 'maintain']];
@@ -1092,14 +1092,24 @@ function atcType0(s, c) {
     if (fm) { const n = freqNorm(fm[2].replace('.', '') + c); if (!freqPre(n)) return s; return s.slice(0, s.length - fm[0].length) + fm[1] + 'FREQ ' + (n.length > 3 ? n.slice(0, 3) + '.' + n.slice(3) : n) }
     if (!s || s.endsWith(' ')) return s + c;
     if (/(FL|M\.)$/.test(s) || /[\d.]$/.test(s)) return s + c;
+    if (/(^| )CROSS [A-Z]{2,5}$/.test(s)) return s + ' ' + c;
     return word ? s + ' ' + c : s + c;
   }
   if (/^[A-Z]$/.test(c)) { if (!s || s.endsWith(' ')) return s + c; return word || /^(FL)?[\d.]+$/.test(lw) || /^M\.\d*$/.test(lw) ? s + ' ' + c : s + c }
   if (c === '.' || c === '/') return s + c;
   return s;
 }
-function atcBack(s) { const m = /(^| )(OWN NAV|CLB|DES|HDG|DCT|LEFT|RIGHT|SPD|FREQ|QNH|SQ|HOLD|EXPECT|MAINT|FL|M\.)$/.exec(s); return m ? s.slice(0, m.index) : s.slice(0, -1) }
+function atcBack(s) { const m = /(^| )(OWN NAV|CLB|DES|HDG|DCT|LEFT|RIGHT|SPD|FREQ|QNH|SQ|HOLD|EXPECT|MAINT|CROSS|RATE|FL|M\.) ?$/.exec(s); return m ? s.slice(0, m.index) : s.slice(0, -1) }
+// RATE: +/− right after the level of CLB / DES starts it (once per instruction)
+const ATC_LVL = x => /^FL\d{2,3}$/.test(x || '') || /^\d{3,5}$/.test(x || '');
+function pmRate(c) { const w = c.split(' '), last = w[w.length - 1], prev = w[w.length - 2]; return ATC_LVL(last) && (prev === 'CLB' || prev === 'DES') && !/(^| )RATE /.test(c) }
+// what +/− does now, under the key
+function pmCap(cur) { if (ACT && ACT.rs != null) return 'RATE + / − / –'; const c = String(cur || '').replace(/ $/, ''), w = c.split(' ');
+  if (pmRate(c)) return 'RATE'; if (ATC_LVL(w[w.length - 1]) && w[w.length - 3] === 'CROSS') return 'or above / below'; return 'or greater / less' }
+// the rate ends: RATE without digits goes away, otherwise the sign is written after the digits (RATE 2000+)
+function rsEnd(p) { if (!p || p.rs == null) return; p.cur = / RATE $/.test(p.cur) ? p.cur.replace(/ RATE $/, '') : p.cur.replace(/ +$/, '') + p.rs; p.rs = null }
 function atcCommit(p) {
+  rsEnd(p);
   const t = atcOrder(String(p.cur || '').replace(/·/g, ' ').replace(/\s+/g, ' ').trim()).replace(/(^| )FREQ (\d{3})(?:\.(\d*))?(?= |$)/g, (x, a, m, dec) => a + 'FREQ ' + m + '.' + (dec || '').padEnd(2, '0')); if (!t) return false;
   const o = API.ofpOf(p.oid); if (!o || o.closed || o.void) return false;
   const parts = atcParts(API.ofpVal(o, p.key)); parts.push(utcHM() + ' ' + t);
@@ -1116,21 +1126,29 @@ function openAtc(oid, key, label, pts, wpt) {
 function atcPress(code) {
   const o = API.ofpOf(ACT.oid); if (!o) { close(); return }
   if (code === 'done') { close(); return }
+  // a rate being typed ends with any key but a digit, +/−, ⌫ or ABC
+  if (ACT.rs != null && !(/^at:\d$/.test(code) || code === 'pm:' || code === 'bk' || code === 'abc:')) rsEnd(ACT);
   if (code === 'add') { if (!atcCommit(ACT)) HINT = 'Nejdřív instrukce, pak Přidat ›.' }
-  else if (code === 'bk') ACT.cur = atcBack(ACT.cur);
-  // +/− after a number: + (or greater) → − (or less) → nothing, e.g. RATE 2000+
-  else if (code === 'pm:') { const c = ACT.cur.replace(/ $/, ''); if (/\d\+$/.test(c)) ACT.cur = c.slice(0, -1) + '-'; else if (/\d-$/.test(c)) ACT.cur = c.slice(0, -1); else if (/\d$/.test(c)) ACT.cur = c + '+'; else HINT = '+/− se píše za číslo: RATE 2000+ (or greater), 1500− (or less).' }
+  else if (code === 'bk') { if (ACT.rs != null && / RATE $/.test(ACT.cur)) { ACT.cur = ACT.cur.replace(/ RATE $/, ''); ACT.rs = null } else ACT.cur = atcBack(ACT.cur) }
+  // +/−: after the level of CLB / DES → RATE (sign at the end, the rate typed before it); then + → − → no sign.
+  // After another number (CROSS LANUX FL280, MAINT FL150, a rate typed by hand): + (or above / greater) → − → nothing.
+  else if (code === 'pm:') {
+    if (ACT.rs != null) ACT.rs = ACT.rs === '+' ? '-' : ACT.rs === '-' ? '' : '+';
+    else { const c = ACT.cur.replace(/ $/, ''), w = c.split(' '), last = w[w.length - 1], prev = w[w.length - 2];
+      if (pmRate(c)) { ACT.cur = c + ' RATE '; ACT.rs = '+' }
+      else if (/\d\+$/.test(c)) ACT.cur = c.slice(0, -1) + '-'; else if (/\d-$/.test(c)) ACT.cur = c.slice(0, -1); else if (/\d$/.test(c)) ACT.cur = c + '+';
+      else HINT = '+/− se píše za hladinu nebo číslo: CLB FL240 RATE 2000+, CROSS LANUX FL280- (or below).' } }
   else if (code === 'abc:') ACT.abc = !ACT.abc;
   else if (code === 'ipad:') { const p = ACT; close(); if (API.noteSheet) API.noteSheet(p.oid, p.key, p.wpt); return }
   else if (code.startsWith('ad:')) { const parts = atcParts(API.ofpVal(o, ACT.key)); parts.splice(+code.slice(3), 1); API.ofpSet(ACT.oid, ACT.key, parts.join(NOTE_SEP)) }
-  else if (code.startsWith('pt:')) { ACT.cur = ACT.cur.replace(/(^| )DCT( [A-Z0-9]*)?$/, '$1DCT ' + code.slice(3)); ACT.abc = false }
-  else if (code.startsWith('at:')) { const c = code.slice(3), was = ACT.cur; ACT.cur = atcType(ACT.cur, c); if (c === 'DCT') ACT.abc = true; if (ACT.cur === was && /^\d$/.test(c)) HINT = DIG_HINT.freq }
+  else if (code.startsWith('pt:')) { ACT.cur = ACT.cur.replace(/(^| )(DCT|CROSS)( [A-Z0-9]*)?$/, (x, a, w) => a + w + ' ' + code.slice(3) + (w === 'CROSS' ? ' ' : '')); ACT.abc = false }
+  else if (code.startsWith('at:')) { const c = code.slice(3), was = ACT.cur; ACT.cur = atcType(ACT.cur, c); if (c === 'DCT' || c === 'CROSS') ACT.abc = true; if (ACT.cur === was && /^\d$/.test(c)) HINT = DIG_HINT.freq }
   atcRefresh(ACT); renderDock();
 }
 // ---- guidance: after a word, the keys that usually follow it are lit and the rest dimmed (still usable) ----
 // CLB / DES → FL or an altitude · HDG → LEFT / RIGHT and the heading · SPD → M. or knots · FREQ, QNH, SQ → digits ·
 // HOLD → the point (ABC) · EXPECT, MAINT → what is expected / kept. A value with all its digits = instruction complete → Přidat ›.
-const ATC_NEXT = { CLB: { t: ['FL'], d: 1 }, DES: { t: ['FL'], d: 1 }, HDG: { t: ['LEFT', 'RIGHT'], d: 1 }, LEFT: { t: ['HDG'], d: 1 }, RIGHT: { t: ['HDG'], d: 1 },
+const ATC_NEXT = { CROSS: { t: [], d: 0, abc: 1 }, CLB: { t: ['FL'], d: 1 }, DES: { t: ['FL'], d: 1 }, HDG: { t: ['LEFT', 'RIGHT'], d: 1 }, LEFT: { t: ['HDG'], d: 1 }, RIGHT: { t: ['HDG'], d: 1 },
   SPD: { t: ['M.'], d: 1 }, FREQ: { t: [], d: 1, dot: 1 }, QNH: { t: [], d: 1 }, SQ: { t: [], d: 1 }, HOLD: { t: [], d: 0, abc: 1 },
   EXPECT: { t: ['CLB', 'DES', 'FL', 'DCT', 'HDG', 'SPD'], d: 1, abc: 1 }, MAINT: { t: ['FL', 'SPD', 'M.', 'HDG'], d: 1 } };
 // digits a value needs before the instruction is complete
@@ -1142,18 +1160,26 @@ function atcGuide(s) {
   const verb = VERB_FL.includes(prev);
   // FL first: CLB / DES are lit too (FL360 CLB is written CLB FL360)
   if (last === 'FL') return { t: verb ? [] : ['CLB', 'DES'], d: 1 };
-  let m = /^FL(\d+)$/.exec(last); if (m) return m[1].length < 3 ? { t: verb ? [] : ['CLB', 'DES'], d: 1 } : verb ? { done: true } : { done: true, t: ['CLB', 'DES'] };
+  // CROSS LANUX → its level (FL or digits); CROSS LANUX FL280 → done, +/− for at or above / below
+  if (w[w.length - 2] === 'CROSS' && !ATC_W.includes(last)) return { t: ['FL'], d: 1 };
+  const cross = w[w.length - 3] === 'CROSS';
+  if (cross && /^\d{3,5}$/.test(last)) return { done: true, pm: 1 };
+  let m = /^FL(\d+)$/.exec(last); if (m) return m[1].length < 3 ? { t: verb || cross ? [] : ['CLB', 'DES'], d: 1 } : verb || cross ? { done: true, pm: 1 } : { done: true, t: ['CLB', 'DES'], pm: 1 };
   // HDG LEFT → the heading; HDG 180 → done, LEFT / RIGHT still lit (written HDG LEFT 180)
   if ((last === 'LEFT' || last === 'RIGHT') && prev === 'HDG') return { t: [], d: 1 };
   if (/^\d+$/.test(last) && prev === 'HDG' && last.length >= 3) return { done: true, t: ['LEFT', 'RIGHT'] };
   m = /^M\.(\d*)$/.exec(last); if (m) return m[1].length < 2 ? { t: [], d: 1 } : { done: true };
   if (ATC_NEXT[last]) return ATC_NEXT[last];
   if (/^[\d.]+$/.test(last) && prev && ATC_MIN[prev] && last.replace(/\D/g, '').length < ATC_MIN[prev]) return { t: [], d: 1, dot: prev === 'FREQ' };
+  if (/^\d{3,5}$/.test(last) && ['CLB', 'DES', 'MAINT'].includes(prev)) return { done: true, pm: 1 };
   return { done: true };
 }
 function atcLight(d, cur) {
+  const pm = d.querySelector('#ak-ctx [data-ak="pm:"]');
+  // a rate is being typed: digits and +/− lit, Přidat › once there is a number
+  if (ACT && ACT.rs != null) { d.querySelectorAll('#ak-ctx [data-ak], #ak-dig [data-ak]').forEach(b => { const c = b.dataset.ak; b.classList.add(/^at:\d$/.test(c) || c === 'pm:' ? 'go' : 'dim') }); if (/\d$/.test(cur)) { const a = d.querySelector('#ak-act [data-ak="add"]'); if (a) a.classList.add('go') } return }
   const g = atcGuide(cur); if (!g) return;
-  if (g.done) { const a = d.querySelector('#ak-act [data-ak="add"]'); if (a) a.classList.add('go'); (g.t || []).forEach(c => { const b = d.querySelector(`#ak-ctx [data-ak="at:${c}"]`); if (b) b.classList.add('go') }); return }
+  if (g.done) { const a = d.querySelector('#ak-act [data-ak="add"]'); if (a) a.classList.add('go'); (g.t || []).forEach(c => { const b = d.querySelector(`#ak-ctx [data-ak="at:${c}"]`); if (b) b.classList.add('go') }); if (g.pm && pm) pm.classList.add('go'); return }
   d.querySelectorAll('#ak-ctx [data-ak]').forEach(b => { const c = b.dataset.ak; const on = c === 'abc:' ? !!g.abc : c.startsWith('at:') && g.t.includes(c.slice(3)); b.classList.add(on ? 'go' : 'dim') });
   d.querySelectorAll('#ak-dig [data-ak]').forEach(b => { const c = b.dataset.ak.slice(3); const on = /^\d$/.test(c) ? !!g.d : c === '.' && !!g.dot; b.classList.add(on ? 'go' : 'dim') });
 }
@@ -1165,14 +1191,14 @@ function renderAtc() {
   const d = dockEl(), cur = ACT.cur;
   d.querySelector('#ak-title').textContent = 'ATC · ' + ACT.label;
   const hint = d.querySelector('#ak-hint'); hint.classList.toggle('warn', !!HINT);
-  hint.innerHTML = cur ? `<span class="ak-noteread">${esc(cur)}<span class="ak-caret"></span></span>` : esc(HINT || 'Jak zazní: CLB / DES a výška (FL a číslo), HDG a kurz, DCT a bod… Přidat › zapíše s časem UTC, další instrukce hned za ní.');
+  hint.innerHTML = cur ? `<span class="ak-noteread">${esc(cur)}<span class="ak-caret"></span>${ACT.rs ? esc(ACT.rs) : ''}</span>` : esc(HINT || 'Jak zazní: CLB / DES a výška (FL a číslo), HDG a kurz, DCT a bod, CROSS a bod a hladina… Přidat › zapíše s časem UTC, další instrukce hned za ní.');
   const parts = atcParts(API.ofpVal(o, ACT.key));
   let ch = (API.noteSheet ? '<button type="button" class="ak-chip pre" data-ak="ipad:">Text z iPadu<small>volný text</small></button>' : '') + (parts.length ? '<span class="ak-cl">Zapsáno:</span>' : '') + parts.map((x, i) => `<span class="ak-ent">${esc(x)}<button type="button" data-ak="ad:${i}" aria-label="Smazat ${esc(x)}">×</button></span>`).join('');
-  if (/(^| )DCT( [A-Z0-9]*)?$/.test(cur) && ACT.pts.length) ch = '<span class="ak-cl">Body tratě:</span>' + ACT.pts.map(x => `<button type="button" class="ak-chip" data-ak="pt:${esc(x)}">${esc(x)}</button>`).join('');
+  if (/(^| )(DCT|CROSS)( [A-Z0-9]*)?$/.test(cur) && ACT.pts.length) ch = '<span class="ak-cl">Body tratě:</span>' + ACT.pts.map(x => `<button type="button" class="ak-chip" data-ak="pt:${esc(x)}">${esc(x)}</button>`).join('');
   d.querySelector('#ak-chips').innerHTML = ch;
   const ctx = d.querySelector('#ak-ctx');
   if (ACT.abc) { ctx.className = 'ak-ctx abc'; ctx.innerHTML = letters('at:', null) + keyBtn('abc:', '‹ INSTR.', 't sm', 'tlačítka') + keyBtn('at: ', 'MEZERA', 't sm') }
-  else { ctx.className = 'ak-ctx c5'; ctx.innerHTML = grid(ATC_TOK, null, 'at:') + keyBtn('abc:', 'ABC', 't s2', 'písmena: bod, text') + keyBtn('at: ', 'MEZERA', 't sm') + keyBtn('pm:', '+/−', 't', 'or greater / less') + keyBtn('at:OWN NAV', 'OWN NAV', 't sm', 'resume own') }
+  else { ctx.className = 'ak-ctx c5'; ctx.innerHTML = grid(ATC_TOK, null, 'at:') + keyBtn('at:CROSS', 'CROSS', 't sm', 'bod a hladina') + keyBtn('abc:', 'ABC', 't', 'písmena') + keyBtn('at: ', 'MEZERA', 't sm') + keyBtn('pm:', '+/−', 't', pmCap(cur)) + keyBtn('at:OWN NAV', 'OWN NAV', 't sm', 'resume own') }
   d.querySelector('#ak-dig').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(n => keyBtn('at:' + n, n)).join('') + keyBtn('at:.', '.') + keyBtn('at:0', '0') + keyBtn('at:/', '/');
   d.querySelector('#ak-act').innerHTML = keyBtn('bk', '⌫', 'bk', 'smazat') + keyBtn('add', 'Přidat ›', 't nx', 's časem UTC') + keyBtn('done', 'Hotovo', 't okk');
   paintGroups(d, null);

@@ -367,10 +367,15 @@ nebrzdí pole klávesnice eTechLogu, které zůstalo vybrané po zavření kláv
 Bod, na který se letí (první za řádkem TEĎ), má modrý pruh vlevo a modrý název; poslední zapsaná instrukce letu je
 lehce zvýrazněná (od 0.7.43).
 **+ ATC instrukce** otevře klávesnici eTechLogu: CLB, DES, FL, HDG, LEFT / RIGHT, DCT, SPD, M., FREQ, QNH, SQ, HOLD,
-EXPECT, MAINT, OWN NAV, písmena (ABC) a číslice; **+/−** za číslem přepíná *or greater / or less* (`RATE 2000+`,
-`RATE 1500-`, od 0.7.43). **Přidat ›** zapíše instrukci s časem UTC (`06:30 CLB FL360`)
+EXPECT, MAINT, CROSS, OWN NAV, písmena (ABC) a číslice. **Přidat ›** zapíše instrukci s časem UTC (`06:30 CLB FL360`)
 a hned jde psát další; **Hotovo** zavře. Instrukce se ukládají jako poznámky toho bodu (i v PDF) – tlačítko poznámky
 u kteréhokoli bodu otevře stejnou klávesnici, volný text s diakritikou přes *Text z iPadu*.
+- **RATE** (od 0.7.46): po hladině za CLB / DES se rozsvítí **+/−**; ťuknutí za ni zapíše `RATE +`, číslice se píšou
+  před znaménko (`CLB FL240 RATE 2000+` = or greater). Další ťuknutí: + → − (or less) → bez znaménka. ⌫ maže číslice,
+  pak celé RATE; RATE bez čísla se nezapíše.
+- **CROSS** (od 0.7.46): CROSS, bod (nabídnou se body tratě, jinak písmena) a hladina nebo výška – `CROSS LANUX FL280`.
+  Za hladinou **+/−** = at or above / at or below: `DES FL240 CROSS LANUX FL280-`. Popisek pod +/− ukazuje, co udělá.
+- +/− za jiným číslem (MAINT FL150, RATE napsané písmeny) přepíná `+` / `-` / nic jako dřív.
 - Druhý direct za bod prvního directu ho nahradí (DCT LANUX, pak DCT VLM): počítá se jen ten platný, úspora se nesčítá.
 - **DCT** nabídne body tratě dál po trase; `DCT MOROK` z klávesnice zkrátí trať stejně jako tlačítko DCT v řádku
   (od bodu, u kterého je instrukce zapsaná).
