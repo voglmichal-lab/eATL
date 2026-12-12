@@ -20,7 +20,7 @@ const isHdg = r => r === 'RWY HDG' || /^HDG\d*$/.test(r || '') || isStr(r);
 const isDct = r => /^DCT/.test(r || '');
 function strParse(r) { const o = { p: null, t: '', h: null }; for (const x of String(r || '').split(' ').slice(1)) { if (/^P\d*$/.test(x)) o.p = x.slice(1); else if (x === 'L' || x === 'R') o.t = x; else if (/^HDG\d*$/.test(x)) o.h = x.slice(3) } return o }
 const strMake = o => 'STRAIGHT' + (o.p !== null ? ' P' + o.p : '') + (o.t ? ' ' + o.t : '') + (o.h !== null ? ' HDG' + o.h : '');
-const REM_DEF = ['BIRDS', 'GNSS RFI', 'WORKS', 'TWY _ CLSD', 'LVP'];
+const REM_DEF = ['BIRDS', 'GNSS RFI', 'WORKS', 'TWY _ CLSD', 'LVP', 'RWY SLIPPERY', 'RWY TREATED'];
 
 // dig = takes digits; skip = optional, reached through its key and shown only once used
 const DEF = {
@@ -42,7 +42,7 @@ const DEF = {
   },
   clr: {
     route: { l: 'SID / TRAŤ', ph: 'SID', dig: 1, w: 1, ghost: 'sid', fix: 'sidFix', h: 'SID: plán z OFP potvrdíte ✓, jiný = bod z OFP a číslo s písmenem. Bez SID: STRAIGHT (straight ahead), nebo HDG a tři číslice.' },
-    alt: { l: 'VÝŠKA', ph: '5000', dig: 1, h: 'Jedna až tři číslice = FL (8 0 = FL80), čtyři a víc = stopy (5 0 0 0 = 5000 ft).' },
+    alt: { l: 'VÝŠKA', ph: '5000', dig: 1, h: 'Jedna až tři číslice = FL (8 0 = FL80), čtyři nebo pět = stopy (5 0 0 0 = 5000 ft, 1 2 0 0 0 = 12000 ft).' },
     sq: { l: 'SQUAWK', ph: '4521', dig: 1, h: 'Squawk, čtyři číslice 0–7.' },
     freq: { l: 'FREKVENCE', ph: '120.53', dig: 1, h: 'Odletová frekvence – úvodní 1 a tečku doplní aplikace: 2 0 5 3 = 120.53, 2 3 0 = 123.00. Když nezazněla, ťukněte Hotovo.' }
   },
@@ -210,7 +210,7 @@ function outSlot(k, v) {
   return k === 'info' ? 'INFO ' + s : k === 'time' ? s + 'Z' : k === 'rwy' ? 'RWY ' + s : k === 'tl' ? 'TL' + s : k === 'qnh' ? 'Q' + s : k === 'rvr' ? 'RVR ' + s : k === 'sq' ? 'SQ ' + s
     : k === 'hp' ? 'HP ' + s : k === 'via' ? 'VIA ' + s : k === 'stand' ? 'STAND ' + s : s;
 }
-function lineOf(type, v, note, cfg) { const a = slotsOf(type, cfg).map(s => outSlot(s.k, v[s.k])); if (note) a.push(note); return a.filter(Boolean).join(' · ') }
+function lineOf(type, v, note, cfg) { const a = slotsOf(type, cfg).map(s => s.k === 'rwy' ? outSlot('rwy', rwyText(v)) : type === 'atis' && PER.includes(s.k) ? perText(v, s.k, false) : outSlot(s.k, v[s.k])); if (note) a.push(note); return a.filter(Boolean).join(' · ') }
 
 // ---------- OFP context ----------
 // planned procedures: the nav log names the SID on the leg out of the departure (KOK7S) and the STAR on the leg into the
@@ -274,11 +274,11 @@ let ACT = null, HINT = null, VIS = null;
 const idxOf = (f, k) => f.L.findIndex(s => s.k === k);
 function hasVal(f, i) {
   const s = f.L[i]; if (!s) return false; const k = s.k, v = f.v[k];
-  if (k === 'cond') return !!(v && (v.cc || v.s.length || (v.p || []).length || (v.d || []).length)); if (k === 'cld') return v.length > 0 || f.v.vis === 'CAVOK';
+  if (k === 'cond') return condHas(v) || perHas(f.v, 'cond'); if (k === 'cld') return v.length > 0 || f.v.vis === 'CAVOK';
   return Array.isArray(v) ? v.length > 0 : !!v;
 }
 const freshOf = (f, i) => hasVal(f, i) && !['cond', 'wx', 'trend', 'via'].includes(f.L[i].k);
-function setSlot(f, i) { ACT.s = i; ACT.fresh = freshOf(f, i) }
+function setSlot(f, i) { if (ACT.r2) r2End(f); ACT.rw = null; ACT.s = i; ACT.fresh = freshOf(f, i) }
 function focusK(f, k) { const i = idxOf(f, k); if (i >= 0) { ACT.s = i; ACT.fresh = false } return i >= 0 }
 // a finished field: an empty APP right after the runway first (the approach may follow it), then the next empty field
 function advFrom(f, i) {
@@ -293,7 +293,7 @@ function completeK(f, k) { const i = idxOf(f, k); if (i >= 0 && i >= ACT.s) advF
 function nextDig(f, i) { const L = f.L; for (let j = i + 1; j < L.length; j++) if (L[j].dig && !L[j].skip && !hasVal(f, j)) return j; for (let j = i + 1; j < L.length; j++) if (L[j].dig && !L[j].skip) return j; return -1 }
 function nextIdx(f) { for (let j = ACT.s + 1; j < f.L.length; j++) if (!f.L[j].skip) return j; return -1 }
 function firstEmpty(f) { const i = f.L.findIndex((s, j) => !s.skip && !hasVal(f, j)); return i < 0 ? 0 : i }
-function clearSlot(f, k) { f.v[k] = k === 'cld' || k === 'wx' || k === 'trend' || k === 'via' ? [] : k === 'cond' ? noCond() : '' }
+function clearSlot(f, k) { f.v[k] = k === 'cld' || k === 'wx' || k === 'trend' || k === 'via' ? [] : k === 'cond' ? noCond() : ''; if (k === 'rwy' && f.v.rwy2) f.v.rwy2 = '' }
 function back1(f) { let j = ACT.s - 1; while (j > 0 && f.L[j].skip && !hasVal(f, j)) j--; if (j >= 0) { ACT.s = j; ACT.fresh = false } }
 const appParts = s => { const m = String(s || '').match(/^(\S+)(?: ([XYZ]))?( CAT II)?$/); return m ? { b: m[1], x: m[2] || '', c: !!m[3] } : { b: '', x: '', c: false } };
 const appStr = p => p.b ? p.b + (p.x ? ' ' + p.x : '') + (p.c ? ' CAT II' : '') : '';
@@ -325,7 +325,7 @@ function apply(f, code) {
     case 'chipj': try { const x = JSON.parse(val); if (Array.isArray(x)) f.v[k] = x } catch (e) { } ACT.fresh = false; break;
     case 'gh': { const g = ghostVal(f, k); if (g) { f.v[k] = g; ACT.fresh = false; adv(f) } break }
     case 'pre': f.v.route = val; ACT.fresh = false; HINT = 'Doplňte číslo a písmeno procedury, např. 7 S.'; break;
-    case 'clean': { const info = f.v.info; Object.assign(f.v, empty(f.type, f.type === 'clr' ? f.o.des : ''), { info }); ACT.newAtis = null; ACT.s = 0; ACT.fresh = false; adv(f); break }
+    case 'clean': { const info = f.v.info; Object.assign(f.v, empty(f.type, f.type === 'clr' ? f.o.des : ''), { info }); if (f.type === 'atis') { f.v.rwy2 = ''; f.v.per = {} } ACT.newAtis = null; ACT.s = 0; ACT.fresh = false; adv(f); break }
   }
 }
 // ---------- named taxi route: while it is being typed (ACT.nm) letters and digits make one word ----------
@@ -440,6 +440,10 @@ function rtChips(f, ch, nm) {
 }
 function backspace(f, k) {
   if (rtOn(f)) { const a = f.v.via, i = ACT.nm.i, p = rtParse(a[i]); if (p.n) a[i] = rtMake(p.n.slice(0, -1), p.f); else { a.splice(i, 1); ACT.nm = null } return }
+  if (k === 'rwy' && (ACT.r2 || rwyX(f.v.rwy2))) {
+    // ⌫ goes from the end of "24/30": the other runways first, the "/" ends the extra runway
+    const s = ACT.r2 ? String(f.v.rwy2 || '') : rwyX(f.v.rwy2); ACT.fresh = false;
+    if (!s || s.endsWith('/')) { f.v.rwy2 = s.replace(/\/$/, ''); ACT.r2 = false } else { f.v.rwy2 = s.slice(0, -1); ACT.r2 = true } return }
   if (ACT.fresh) { clearSlot(f, k); ACT.fresh = false; return }
   const v = f.v;
   if (k === 'cld') { const c = v.cld[v.cld.length - 1]; if (!c) { back1(f); return } if (c.x) c.x = ''; else if (c.h) c.h = c.h.slice(0, -1); else v.cld.pop(); return }
@@ -577,7 +581,8 @@ function digit(f, k, d) {
   if (fresh && !['cld', 'cond', 'trend'].includes(k)) clearSlot(f, k);
   switch (k) {
     case 'time': if (v.time.length >= 4) v.time = ''; v.time += d; if (v.time.length === 4) adv(f); return;
-    case 'rwy': if (/[LCR]$/.test(v.rwy) || v.rwy.length >= 2) v.rwy = ''; v.rwy += d; if (v.rwy.length === 2 && !isTaxi(f)) adv(f); return;
+    case 'rwy': if (ACT.r2) { if (!/^\d{2}/.test(String(v.rwy2 || '').split('/').pop())) v.rwy2 = (v.rwy2 || '') + d; return }
+      if (/[LCR]$/.test(v.rwy) || v.rwy.length >= 2) v.rwy = ''; v.rwy += d; if (v.rwy.length === 2 && !isTaxi(f)) adv(f); return;
     case 'via': if (!viaDigit(f, d)) { const t = f.type === 'taxi' ? 'rwy' : 'stand', j = idxOf(f, t); if (j < 0) return; setSlot(f, j); digit(f, t, d) } return;
     case 'hp': if (v.hp.length < 4) v.hp += d; return;
     case 'stand': if (v.stand.length < 5) v.stand += d; return;
@@ -624,7 +629,9 @@ function digit(f, k, d) {
       if (isDct(v.route)) { const p = v.route.slice(4); if (p.length < 7) v.route = 'DCT ' + p + d; return }
       if (/^HDG\d{0,2}$/.test(v.route)) { v.route += d; if (v.route.length === 6) adv(f); return }
       if (v.route.length < 9) v.route += d; return;
-    case 'alt': { if (fresh) v.alt = ''; const fl = v.alt.startsWith('FL'), n = v.alt.replace('FL', ''); if (n.length < (fl ? 3 : 5)) { v.alt += d; if (!fl && n.length + 1 === 4) adv(f) } return }
+    case 'alt': { if (fresh) v.alt = ''; const fl = v.alt.startsWith('FL'), n = v.alt.replace('FL', ''); if (n.length < (fl ? 3 : 5)) { v.alt += d; const m = n + d;
+      // 5000 → done; 1000 / 1500 can still become 10000 / 15000 ft: the fifth digit or Další ›
+      if (!fl && ((m.length === 4 && m[0] !== '1') || m.length === 5)) adv(f) } return }
     case 'sq': if (+d > 7) return; if (v.sq.length >= 4) v.sq = ''; v.sq += d; if (v.sq.length === 4) adv(f); return;
     case 'freq': if (freqNorm(v.freq).length >= 6) v.freq = ''; v.freq += d; return;
   }
@@ -643,6 +650,13 @@ function token(f, k, val) {
     if (val === 'CAT II') { if (!p.b) p.b = 'ILS'; p.c = !p.c } else { if (!p.b) { HINT = 'Nejdřív typ přiblížení, pak varianta.'; return } p.x = p.x === val ? '' : val }
     v.app = appStr(p); return;
   }
+  if ((val === 'L' || val === 'C' || val === 'R') && ACT.r2 && k === 'rwy') {
+    const a = String(v.rwy2 || '').split('/'), c = a.pop(); if (!/^\d{2}/.test(c)) { HINT = 'Nejdřív číslo dráhy, pak L, C nebo R.'; return }
+    a.push(c.slice(0, 2) + (c[2] === val ? '' : val)); v.rwy2 = a.join('/'); return }
+  if (val === '+ RWY') {
+    if (!/^\d{2}[LCR]?$/.test(v.rwy || '')) { focusK(f, 'rwy'); HINT = 'Nejdřív dráha, pak + RWY.'; return }
+    const x = rwyX(v.rwy2); if (x.split('/').filter(Boolean).length >= 2) { HINT = 'Nejvýš tři dráhy. Opravíte je ⌫.'; return }
+    focusK(f, 'rwy'); v.rwy2 = x ? x + '/' : ''; ACT.r2 = true; ACT.fresh = false; return }
   if (val === 'L' || val === 'C' || val === 'R') {
     if (/^\d{2}$/.test(v.rwy)) v.rwy += val; else if (/^\d{2}[LCR]$/.test(v.rwy)) v.rwy = v.rwy.slice(0, 2) + val;
     else { focusK(f, 'rwy'); HINT = 'Nejdřív číslo dráhy, pak L, C nebo R.'; return }
@@ -697,7 +711,7 @@ function ctxOf(oid, key) {
   const st = load(o, key); return { o, key, type: FIELDS[key].type, v: st.v, st, prev: st.prev, L: slotsOf(FIELDS[key].type) };
 }
 function slotHTML(f, i, s) {
-  const on = !!(ACT && ACT.oid === f.o.ofpId && ACT.key === f.key && ACT.s === i), val = fmtSlot(s.k, f.v[s.k], on);
+  const on = !!(ACT && ACT.oid === f.o.ofpId && ACT.key === f.key && ACT.s === i), val = s.k === 'rwy' ? rwyText(f.v, on) : f.type === 'atis' && PER.includes(s.k) ? perText(f.v, s.k, on) : fmtSlot(s.k, f.v[s.k], on);
   const g = !val && s.ghost ? ghostVal(f, s.k) : '';
   const wrap = s.k === 'via' || s.k === 'trend' ? ' svwrap' : '';
   let inner = val ? `<span class="sv${wrap}">${esc(val)}</span>` : g ? `<span><span class="gh">${esc(fmtSlot(s.k, g, false))}</span><span class="gtag">${GHOST_TAG[s.ghost][0]}</span></span>` : `<span class="pl">${esc(s.ph)}</span>`;
@@ -772,6 +786,30 @@ function refreshField(oid, key) {
 // keypad blocks: [label, caption, (unused), spans two columns]
 const RWY_TOK = [['ILS', ''], ['RNP', ''], ['LOC', 'localizer'], ['VOR', ''], ['NDB', ''], ['VISUAL', 'visual'], ['CIRCL', 'circling'], ['CAT II', 'ILS CAT II'],
   ['Z', 'varianta'], ['Y', 'varianta'], ['X', 'varianta'], null, ['L', 'left'], ['C', 'centre'], ['R', 'right']];
+// ATIS: more runways in use – RWY 24/30. The first one is ours (taxi, STAR and ATIS ARR take it), + RWY adds another (two at most).
+const rwyX = s => String(s || '').split('/').filter(x => /^\d{2}[LCR]?$/.test(x)).join('/');
+const rwyText = (v, live) => { const x = live && ACT && ACT.r2 ? String(v.rwy2 || '') : rwyX(v.rwy2); return (v.rwy || '') + (live && ACT && ACT.r2 ? '/' + x : x ? '/' + x : '') };
+function r2End(f) { if (!ACT || !ACT.r2) return; ACT.r2 = false; f.v.rwy2 = rwyX(f.v.rwy2) }
+// Wind and runway condition can differ per runway (parallel runways): with more runways in use the keypad has a
+// runway switch above it. The first runway keeps its values in the usual place (v.wind, v.cond – what everything else
+// reads); the others in v.per['30L'] = { wind, cond }.
+const PER = ['wind', 'cond'];
+const rwyList = v => [v.rwy].concat(rwyX(v.rwy2).split('/')).filter(x => /^\d{2}[LCR]?$/.test(x || ''));
+const condHas = c => !!(c && (c.cc || (c.s || []).length || (c.p || []).length || (c.d || []).length));
+function perHas(v, k) { return rwyList(v).slice(1).some(r => { const x = ((v.per || {})[r] || {})[k]; return k === 'cond' ? condHas(x) : !!x }) }
+// one wind for the airport stays as it is; a runway condition says its runway as soon as more runways are in use
+function perText(v, k, live) {
+  const t = x => x == null ? '' : fmtSlot(k, x, live), main = t(v[k]), rws = rwyList(v);
+  if (rws.length < 2) return main;
+  const ex = rws.slice(1).map(r => { const x = t(((v.per || {})[r] || {})[k]); return x ? r + ': ' + x : '' }).filter(Boolean);
+  if (!ex.length && !(k === 'cond' && main)) return main;
+  return [main ? rws[0] + ': ' + main : ''].concat(ex).filter(Boolean).join(' / ') }
+// while another runway is chosen, its value stands in the usual place, so every key works as usual; put back after
+function perSwap(f) {
+  if (!ACT || !ACT.rw || f.type !== 'atis') return null; const s = f.L[ACT.s], k = s && s.k;
+  if (!PER.includes(k) || !rwyList(f.v).slice(1).includes(ACT.rw)) return null;
+  const per = f.v.per || (f.v.per = {}), e = per[ACT.rw] || (per[ACT.rw] = {}); if (e[k] == null) e[k] = k === 'cond' ? noCond() : '';
+  const main = f.v[k]; f.v[k] = e[k]; return () => { e[k] = f.v[k]; f.v[k] = main } }
 // rows follow the ATIS: wind + visibility, cloud, the rest of the cloud + the keys that open another keypad (outlined, with an arrow –
 // they do not write a value themselves), the trend at the end
 const MET_TOK = [['VRB', 'variable'], ['G', 'gusting'], ['V', 'var. between'], ['CAVOK', ''], ['9999', '10 km +'],
@@ -803,7 +841,9 @@ function grpOf(code) {
   if (p === 'rc' || p === 'rd' || p === 'rp') return 'rwyc'; if (p === 'wx') return 'wx'; if (p === 'at') return AOF[t] || ''; if (p === 'tok' || p === 'tr') return GOF[t] || ''; return '';
 }
 // which groups belong to the box being typed (no entry = all of them)
-const REL = { atis: { app: ['apr', 'var'], rwy: ['side', 'rwyc'], tl: [], wind: ['wind'], vis: ['vis'], rvr: ['vis'], cld: ['cld'], wx: ['wx', 'cld'], tdp: [], qnh: [] }, star: { app: ['apr', 'var'], rwy: ['side'] } };
+// dimming only where it helps: approach and runway, and the number-only boxes (TL, T/Td, QNH); in wind, visibility,
+// RVR, cloud and weather every METAR key stays bright (CAVOK right after the wind)
+const REL = { atis: { app: ['apr', 'var'], rwy: ['side', 'rwyc'], tl: [], tdp: [], qnh: [] }, star: { app: ['apr', 'var'], rwy: ['side'] } };
 function paintGroups(d, rel) {
   const keys = [...d.querySelectorAll('#ak-ctx .ak-key')], gs = [];
   for (const b of keys) { const g = b.dataset.g; if (!g) continue; if (!gs.includes(g)) gs.push(g); if (rel && !rel.includes(g)) b.classList.add('fade') }
@@ -820,7 +860,8 @@ function keyBtn(code, label, cls, small, dis) {
 function grid(list, ON, prefix) { return list.map(x => x ? keyBtn((prefix || 'tok:') + x[0], esc(x[0]), 't' + (ON && ON.has(x[0]) ? ' on' : '') + (x[3] ? ' s2' : '') + (x[4] ? ' ' + x[4] : '') + (x[0].length > 5 ? ' sm' : ''), x[1]) : '<span></span>').join('') }
 function onSet(f, k, kind) {
   const v = f.v, S = new Set();
-  if (kind === 'rwy') { const p = appParts(v.app); if (p.b) S.add(p.b); if (p.x) S.add(p.x); if (p.c) S.add('CAT II'); const m = /^\d{2}([LCR])$/.exec(v.rwy || ''); if (m) S.add(m[1]) }
+  if (kind === 'rwy') { const p = appParts(v.app); if (p.b) S.add(p.b); if (p.x) S.add(p.x); if (p.c) S.add('CAT II');
+    const m = /^\d{2}([LCR])$/.exec(ACT && ACT.r2 ? String(v.rwy2 || '').split('/').pop() : (v.rwy || '')); if (m) S.add(m[1]); if (ACT && ACT.r2) S.add('+ RWY') }
   if (kind === 'met' || kind === 'wx') {
     if (v.wind) { const w = windParts(v.wind); if (w.dir === 'VRB') S.add('VRB'); if (w.g !== null) S.add('G'); if (w.v !== null) S.add('V') }
     if (v.vis === 'CAVOK' || v.vis === '9999') S.add(v.vis);
@@ -844,6 +885,8 @@ function dockEl() {
   if (!d) {
     d = document.createElement('div'); d.id = 'akdock'; d.className = 'ak-dock'; d.hidden = true;
     d.innerHTML = '<div class="ak-in"><button type="button" class="ak-x" data-ak="x" aria-label="Zavřít klávesnici" title="Zavřít klávesnici">×</button><div class="ak-top"><span class="ak-title" id="ak-title"></span><span class="ak-hint" id="ak-hint"></span><div class="ak-chips" id="ak-chips"></div></div><div class="ak-legend" id="ak-legend" hidden></div><div class="ak-grid"><div class="ak-ctx" id="ak-ctx"></div><div class="ak-dig" id="ak-dig"></div><div class="ak-act" id="ak-act"></div></div></div>';
+    // sliding a finger over the keys must not scroll the page under the keypad (taps still work)
+    d.addEventListener('touchmove', e => { if (e.cancelable) e.preventDefault() }, { passive: false });
     document.body.appendChild(d);
   }
   return d;
@@ -858,8 +901,10 @@ function renderDock() {
   if (!f || !document.getElementById(domId(f.o, f.key)) || sheetOpen) { if (!f || !document.getElementById(domId(f.o, f.key))) ACT = null; hideDock(); return }
   if (ACT.mode === 'note') { renderNote(f); return }
   if (ACT.s < 0 || ACT.s >= f.L.length) ACT.s = 0;
+  const un = perSwap(f); try {
   const s = f.L[ACT.s], k = s.k, d = dockEl(), kind = ctxKind(f, k), ON = onSet(f, k, kind);
-  d.querySelector('#ak-title').textContent = FIELDS[f.key].title + ' · ' + s.l;
+  const RWS = f.type === 'atis' && PER.includes(k) ? rwyList(f.v) : [], RW = RWS.length > 1 ? (ACT.rw || RWS[0]) : '';
+  d.querySelector('#ak-title').textContent = FIELDS[f.key].title + ' · ' + s.l + (RW ? ' · RWY ' + RW : '');
   const hint = d.querySelector('#ak-hint'); hint.textContent = HINT || s.h || ''; hint.classList.toggle('warn', !!HINT);
   let ch = ''; const g = s.ghost ? ghostVal(f, k) : '';
   if (g && f.v[k] !== g) ch += `<button type="button" class="ak-chip ok" data-ak="gh:">✓ ${esc(fmtSlot(k, g, false))}<small>${GHOST_TAG[s.ghost][1]}</small></button>`;
@@ -871,10 +916,12 @@ function renderDock() {
     const hs = history(f, k).filter(x => x !== g);
     if (hs.length) ch += `<span class="ak-cl">Dříve na ${esc(aptOf(f.o, f.key))}:</span>` + hs.map(x => `<button type="button" class="ak-chip" data-ak="${Array.isArray(x) ? 'chipj:' + esc(JSON.stringify(x)) : 'chip:' + esc(x)}">${esc(chipLabel(k, x))}</button>`).join('');
   }
+  if (RW) ch = '<span class="ak-cl">Pro dráhu:</span>' + RWS.map(r => `<button type="button" class="ak-chip${r === RW ? '' : ' q'}" aria-pressed="${r === RW}" data-ak="rw:${esc(r)}">RWY ${esc(r)}</button>`).join('') + ch;
   if (ACT.newAtis && f.type === 'atis') ch = `<button type="button" class="ak-chip pre" data-ak="clean:">Celý jiný<small>smazat hodnoty z ${esc(ACT.newAtis)}</small></button>` + ch;
   const NM = isTaxi(f) && k === 'via' && rtOn(f);
   if (isTaxi(f) && k === 'via') ch = rtChips(f, ch, NM);
   if (NM) d.querySelector('#ak-title').textContent = FIELDS[f.key].title + ' · NÁZEV TRASY';
+  if (ACT.r2 && s.k === 'rwy') d.querySelector('#ak-title').textContent = FIELDS[f.key].title + ' · DALŠÍ DRÁHA';
   d.querySelector('#ak-chips').innerHTML = ch;
   const ctx = d.querySelector('#ak-ctx');
   if (kind === 'abc') {
@@ -889,7 +936,8 @@ function renderDock() {
       + keyBtn('tok:EXIT', 'EXIT', 't s2', 'exit 15') + (dep ? keyBtn('tok:HP', 'HP', 't s2' + (k === 'hp' ? ' on' : ''), 'holding point') : keyBtn('tok:STAND', 'STAND', 't s2' + (k === 'stand' ? ' on' : ''), 'stání'))
       + keyBtn('tok:HS', 'HOLD SHORT', 't s3', 'hold short of');
   }
-  else if (kind === 'rwy') { ctx.className = 'ak-ctx c4'; ctx.innerHTML = grid(RWY_TOK, ON) + (f.type === 'atis' ? keyBtn('tok:STAV RWY', 'STAV RWY', 't sm nav', 'kontaminace ›') : '<span></span>') }
+  else if (kind === 'rwy') { ctx.className = 'ak-ctx c4'; const tk = f.type === 'atis' ? RWY_TOK.map(x => x || ['+ RWY', 'další dráha']) : RWY_TOK;
+    ctx.innerHTML = grid(tk, ON) + (f.type === 'atis' ? keyBtn('tok:STAV RWY', 'STAV RWY', 't sm nav', 'kontaminace ›') : '<span></span>') }
   else if (kind === 'cond') { const c = (f.v && f.v.cond) || noCond(); ctx.className = 'ak-ctx c4 r4';
     ctx.innerHTML = grid(COND_TOK.slice(0, 10), ON, 'rc:') + keyBtn('rd:', 'mm', 't' + (c.last === 'd' ? ' on' : ''), 'hloubka + číslice') + '<span></span>'
       + COV_TOK.map(x => keyBtn('rp:' + x, x + ' %', 't' + ((c.p || []).includes(x) ? ' on' : ''), 'pokrytí')).join('') }
@@ -910,6 +958,7 @@ function renderDock() {
   const was = d.hidden; d.hidden = false;
   const vk = f.key + f.o.ofpId + '|' + ACT.s;   // taken now: the keypad may be closed before the frame
   requestAnimationFrame(() => { document.body.style.paddingBottom = (d.offsetHeight + 16) + 'px'; if (was || VIS !== vk) { VIS = vk; ensureVisible(domId(f.o, f.key)) } });
+  } finally { if (un) un() }
 }
 // the note on the eTechLog keypad: letters, digits and a space (TWY _ CLSD puts the cursor where the taxiway goes)
 // the frequency being typed right after FREQ in a note ("…, FREQ 133.3" → "133.3"), else null
@@ -992,10 +1041,13 @@ function press(code) {
   if (ACT.mode === 'num') { numPress(code); return }
   const f = ctxOf(ACT.oid, ACT.key); if (!f) { close(); return }
   if (ACT.mode === 'note') { notePress(f, code); return }
+  if (ACT.r2 && !(/^d:\d$/.test(code) || code === 'bk' || /^tok:[LCR]$/.test(code))) { r2End(f); save(f.o, f.key, { v: f.v, note: f.st.note, prev: f.prev }) }
+  if (code.startsWith('rw:')) { const r = code.slice(3), rws = rwyList(f.v), k = f.L[ACT.s].k; ACT.rw = r && r !== rws[0] && rws.includes(r) ? r : null;
+    const x = ACT.rw ? ((f.v.per || {})[ACT.rw] || {})[k] : f.v[k]; ACT.fresh = k !== 'cond' && !!x; refreshField(f.o.ofpId, f.key); renderDock(); return }
   if (code === 'done') { close(); return }
   if (code.startsWith('rts:')) { const [apt, name] = code.slice(4).split('|'); HINT = rtSaveKey(code.slice(4)) ? `${name} uložena do tras ${apt} – příště se nabídne po prvním písmenu.` : 'Uložit trasu jde po přihlášení.'; refreshField(f.o.ofpId, f.key); renderDock(); return }
   if (code === 'next') { if (rtOn(f)) { rtEnd(f); save(f.o, f.key, { v: f.v, note: f.st.note, prev: f.prev }) } const j = nextIdx(f); if (j < 0) { close(); return } setSlot(f, j); refreshField(f.o.ofpId, f.key); renderDock(); return }
-  apply(f, code);
+  { const un = perSwap(f); try { apply(f, code) } finally { if (un) un() } }
   save(f.o, f.key, { v: f.v, note: f.st.note, prev: f.prev });
   refreshField(f.o.ofpId, f.key); renderDock();
 }
@@ -1055,7 +1107,7 @@ function atcCommit(p) {
   if (API.atcDone) API.atcDone(p.oid, p.key, t);
   return true;
 }
-function atcRefresh(p) { const o = API.ofpOf(p.oid), el = document.getElementById(nbId(p.oid, p.key)); if (o && el && API.noteBtn) el.outerHTML = API.noteBtn(o, p.key, p.wpt, false) }
+function atcRefresh(p) { const o = API.ofpOf(p.oid), el = document.getElementById(nbId(p.oid, p.key)); if (o && el && API.noteBtn) { document.querySelectorAll('.ofp-notebtn span.last').forEach(x => x.classList.remove('last')); el.outerHTML = API.noteBtn(o, p.key, p.wpt, false) } }
 function openAtc(oid, key, label, pts, wpt) {
   const o = API.ofpOf(oid); if (!o || o.closed || o.void) return;
   rtDrop(ACT); const p = ACT; ACT = { mode: 'atc', oid, key, label: label || wpt || '', wpt: wpt || label || '', pts: Array.isArray(pts) ? pts : [], cur: '', abc: false }; HINT = null;
@@ -1066,6 +1118,8 @@ function atcPress(code) {
   if (code === 'done') { close(); return }
   if (code === 'add') { if (!atcCommit(ACT)) HINT = 'Nejdřív instrukce, pak Přidat ›.' }
   else if (code === 'bk') ACT.cur = atcBack(ACT.cur);
+  // +/− after a number: + (or greater) → − (or less) → nothing, e.g. RATE 2000+
+  else if (code === 'pm:') { const c = ACT.cur.replace(/ $/, ''); if (/\d\+$/.test(c)) ACT.cur = c.slice(0, -1) + '-'; else if (/\d-$/.test(c)) ACT.cur = c.slice(0, -1); else if (/\d$/.test(c)) ACT.cur = c + '+'; else HINT = '+/− se píše za číslo: RATE 2000+ (or greater), 1500− (or less).' }
   else if (code === 'abc:') ACT.abc = !ACT.abc;
   else if (code === 'ipad:') { const p = ACT; close(); if (API.noteSheet) API.noteSheet(p.oid, p.key, p.wpt); return }
   else if (code.startsWith('ad:')) { const parts = atcParts(API.ofpVal(o, ACT.key)); parts.splice(+code.slice(3), 1); API.ofpSet(ACT.oid, ACT.key, parts.join(NOTE_SEP)) }
@@ -1118,7 +1172,7 @@ function renderAtc() {
   d.querySelector('#ak-chips').innerHTML = ch;
   const ctx = d.querySelector('#ak-ctx');
   if (ACT.abc) { ctx.className = 'ak-ctx abc'; ctx.innerHTML = letters('at:', null) + keyBtn('abc:', '‹ INSTR.', 't sm', 'tlačítka') + keyBtn('at: ', 'MEZERA', 't sm') }
-  else { ctx.className = 'ak-ctx c5'; ctx.innerHTML = grid(ATC_TOK, null, 'at:') + keyBtn('abc:', 'ABC', 't s2', 'písmena: bod, text') + keyBtn('at: ', 'MEZERA', 't sm s2') + keyBtn('at:OWN NAV', 'OWN NAV', 't sm', 'resume own') }
+  else { ctx.className = 'ak-ctx c5'; ctx.innerHTML = grid(ATC_TOK, null, 'at:') + keyBtn('abc:', 'ABC', 't s2', 'písmena: bod, text') + keyBtn('at: ', 'MEZERA', 't sm') + keyBtn('pm:', '+/−', 't', 'or greater / less') + keyBtn('at:OWN NAV', 'OWN NAV', 't sm', 'resume own') }
   d.querySelector('#ak-dig').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(n => keyBtn('at:' + n, n)).join('') + keyBtn('at:.', '.') + keyBtn('at:0', '0') + keyBtn('at:/', '/');
   d.querySelector('#ak-act').innerHTML = keyBtn('bk', '⌫', 'bk', 'smazat') + keyBtn('add', 'Přidat ›', 't nx', 's časem UTC') + keyBtn('done', 'Hotovo', 't okk');
   paintGroups(d, null);
@@ -1131,7 +1185,9 @@ function renderAtc() {
 // The iPad has no keyboard with digits only; these fields (inputmode="none", class npad) get the eTechLog keypad instead.
 // The value goes into the field itself (input event), so saving and the limit check stay as for typing.
 // an OFP field is found by its OFP and data-of; a field of the crew form (security search time) by its data-k; any other (a form in a sheet) by its id
-const numEl = p => { if (!p) return null; if (p.of) { const c = document.querySelector(`[data-ofp="${CSS.escape(p.ofp)}"]`); return c && c.querySelector(`input.npad[data-of="${CSS.escape(p.of)}"]`) }
+const numEl = p => { if (!p) return null; if (p.el && p.el.isConnected) return p.el;
+  // after a re-render: the visible one of the fields with that key (landing time is both in "Let" and in the summary)
+  if (p.of) { const c = document.querySelector(`[data-ofp="${CSS.escape(p.ofp)}"]`); if (!c) return null; const a = [...c.querySelectorAll(`input.npad[data-of="${CSS.escape(p.of)}"]`)]; return a.find(e => e.offsetParent) || a[0] || null }
   if (p.k) return document.querySelector(`input.npad[data-k="${CSS.escape(p.k)}"]`); const e = p.id ? document.getElementById(p.id) : null; return e && e.matches('input.npad') ? e : null };
 // leaving a number field: the app finishes the value (a time typed as minutes only gets its hour)
 function numLeave(p) { numMark(p, false); const el = numEl(p); if (el && API && API.commit) API.commit(el) }
@@ -1139,9 +1195,9 @@ function numMark(p, on) { const el = numEl(p), f = el && el.closest('.fld'); if 
 function openNum(el) {
   if (el.readOnly || el.disabled) return; const c = el.closest('[data-ofp]'), of = el.dataset.of || null, k = of ? null : (el.dataset.k || null), id = of || k ? null : (el.id || null);
   if (of ? !c : !(k || id)) return;
-  const p = ACT; if (p && p.mode === 'num' && (of ? p.of === of && p.ofp === c.dataset.ofp : k ? p.k === k : p.id === id)) return;
+  const p = ACT; if (p && p.mode === 'num' && (of ? p.of === of && p.ofp === c.dataset.ofp && numEl(p) === el : k ? p.k === k : p.id === id)) return;
   rtDrop(ACT);
-  ACT = { mode: 'num', ofp: of ? c.dataset.ofp : null, of, k, id, fresh: !!el.value }; HINT = null; leave(p); numMark(ACT, true); renderDock();
+  ACT = { mode: 'num', ofp: of ? c.dataset.ofp : null, of, k, id, el, fresh: !!el.value }; HINT = null; leave(p); numMark(ACT, true); renderDock();
 }
 function numSet(el, v) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })) }
 function numPress(code) {
@@ -1155,7 +1211,10 @@ function numPress(code) {
   if (code === 'bk') { const a = ACT, fr = a.fresh; a.fresh = false; numSet(el, fr ? '' : el.value.slice(0, -1)) }
   else if (code === 'n:now') {
     // NOW = the current time in UTC; the event (off-block, take-off…) happens now, nothing else to type: the keypad closes
-    numSet(el, utcNow()); ACT.fresh = false; close(); try { el.blur() } catch (e) { } return }
+    numSet(el, utcNow()); ACT.fresh = false;
+    // an ATO (the field has an ETO) goes on to the fuel of that point, like ON TIME
+    if ('eto' in el.dataset) { const nx = API && API.nextField ? API.nextField(el) : null; if (nx) { const p = ACT; ACT = null; numLeave(p); nx.focus(); if (nx.matches('input.npad')) openNum(nx); else hideDock(); return } }
+    close(); try { el.blur() } catch (e) { } return }
   else if (code === 'n:ontime' || code === 'n:ok') {
     // ON TIME = the point's ETO as its ATO; OK = RVSM check in order – both move on like Další ›
     const v = code === 'n:ok' ? 'OK' : el.dataset.eto; if (!v) return; numSet(el, v); ACT.fresh = false;
@@ -1184,7 +1243,9 @@ function renderNum() {
   d.querySelector('#ak-chips').innerHTML = '';
   const ctx = d.querySelector('#ak-ctx'); ctx.className = 'ak-ctx read';
   // ON TIME (ATO = ETO) and OK (RVSM check) – one big key next to the value, easy to hit
-  const big = el.dataset.eto ? keyBtn('n:ontime', 'ON TIME', 't wide-act', 'ATO = ETO ' + el.dataset.eto) : el.dataset.ok ? keyBtn('n:ok', 'OK', 't wide-act', 'kontrola v pořádku') : el.dataset.now ? keyBtn('n:now', 'NOW', 't wide-act now-key', utcNow() + ' UTC') : '';
+  const nowK = el.dataset.now ? keyBtn('n:now', 'NOW', 't wide-act now-key', utcNow() + ' UTC') : '';
+  const big = el.dataset.eto && nowK ? `<div class="ak-two">${keyBtn('n:ontime', 'ON TIME', 't wide-act', 'ATO = ETO ' + el.dataset.eto)}${nowK}</div>`
+    : el.dataset.eto ? keyBtn('n:ontime', 'ON TIME', 't wide-act', 'ATO = ETO ' + el.dataset.eto) : el.dataset.ok ? keyBtn('n:ok', 'OK', 't wide-act', 'kontrola v pořádku') : nowK;
   if (el.dataset.now) nowTick();
   ctx.innerHTML = `<div class="ak-readout"><span class="sl">${esc(lab)}</span><span class="rv">${esc(el.value || '–')}</span></div>${big}`;
   d.querySelector('#ak-dig').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(n => keyBtn('n:' + n, n)).join('') + (el.dataset.dec ? keyBtn('n:.', '.', '', 'tečka', /\./.test(ACT.fresh ? '' : el.value)) : el.dataset.sign ? keyBtn('n:+', '+', '', 'plus') : '<span></span>') + keyBtn('n:0', '0') + (el.dataset.sign ? keyBtn('n:-', '−', '', 'minus') : '<span></span>');

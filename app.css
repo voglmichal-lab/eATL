@@ -1,5 +1,5 @@
 /* build stamp – must match version.js; the app warns about a partial upload */
-:root{--etl-build:"0.7.40"}
+:root{--etl-build:"0.7.44"}
 /* publish skeleton equivalents (the demo ran inside a host page that provided these) */
 :root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -326,6 +326,12 @@ table.ofplog .ofp-notebtn span i{font-style:normal;font-weight:500;color:var(--m
 table.ofplog .ofp-notebtn.editing{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 /* where the aircraft is now: instructions from ATC go to this leg */
 table.ofplog tr.nowrow td{padding:6px 8px;background:var(--accent-soft);border-top:2px solid var(--accent);border-bottom:2px solid var(--accent)}
+/* the point flown to now (first after TEĎ): accent bar on the left, tinted row, name in the accent colour */
+table.ofplog tr.nexttgt>td{background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+table.ofplog tr.nexttgt>td:first-child{box-shadow:inset 4px 0 0 var(--accent)}
+table.ofplog tr.nexttgt>td:nth-child(2)>b{color:var(--accent);font-size:1.08em}
+/* the latest ATC instruction of the flight */
+table.ofplog .ofp-notebtn span.last{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent)}
 .nowin{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
 .nowtag{font-family:var(--f-display);font-weight:700;letter-spacing:.08em;color:var(--accent);font-size:.82rem}
 .nowin .mono{font-weight:600}
@@ -684,6 +690,8 @@ table.ofplog .ofp-notebtn span{max-width:100%;white-space:normal;overflow-wrap:a
 /* wide action keys under the digits: ON-TIME (ATO = ETO), OK (RVSM check) */
 .ak-key.wide-act{grid-column:1/-1;min-height:64px;font-size:1.15rem;letter-spacing:.06em;border:2px solid var(--ok);background:color-mix(in srgb,var(--ok) 16%,var(--surface-2));color:var(--ink)}
 .ak-key.wide-act small{color:var(--muted)}
+/* ATO: ON TIME and NOW side by side */
+.ak-two{display:grid;grid-template-columns:1fr 1fr;gap:6px}.ak-two .ak-key.wide-act{grid-column:auto}
 
 /* ETO in the navigation log: tap = passed on time (ATO = ETO) */
 .eto-tap{font:inherit;color:inherit;background:var(--surface);border:1.5px dashed var(--line-strong);border-radius:7px;padding:6px 8px;min-height:40px;cursor:pointer}
@@ -962,6 +970,8 @@ table.defrect td.dr-where{white-space:nowrap}
 @media (max-width:560px){.unfinished .uf-btns{margin-left:0;flex:1 1 100%}.unfinished .uf-btns .btn{flex:1 1 0;min-height:44px}.unfinished .uf-nofp{flex:1 1 auto}}
 /* Z-071: the eTechLog keypad also for time fields in forms (sheets) – above the sheet */
 .ak-dock.over-sheet{z-index:60}
+/* a finger sliding over the keypad must not scroll the page underneath (iOS also gets a touchmove guard in atis.js) */
+.ak-dock{touch-action:none;overscroll-behavior:contain}
 /* Z-072: take-off alternate under the alternates (written by the crew when needed), ERA from the OFP */
 .ob-altn .toalt{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr);gap:12px;align-items:end;margin-top:10px}
 .ob-altn .toalt .muted{margin:0 0 6px;font-size:.86rem}

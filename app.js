@@ -1482,8 +1482,11 @@ function ofpOf(id){return S.ofps[id]||null}
 /* --- nav log notes: quick entries for level, frequency, heading, or free text --- */
 const NOTE_SEP=' · ';
 function noteParts(t){return String(t||'').split(NOTE_SEP).map(x=>x.trim()).filter(Boolean)}
-function noteBtn(o,key,wpt,LK){const t=ofpVal(o,key);
-  return `<button type="button"${self.ETL_ATIS&&ETL_ATIS.nbId?` id="${ETL_ATIS.nbId(o.ofpId,key)}"`:''} class="ofp-notebtn${t?'':' empty'}" data-act="ofp-note" data-id="${esc(o.ofpId)}|${esc(key)}|${esc(wpt)}" aria-label="Poznámka ${esc(wpt)}" ${LK?'disabled':''}>${t?noteParts(t).map(x=>{const m=/^(\d{2}:\d{2}) (.+)$/.exec(x);return `<span>${m?`<i>${m[1]}</i>${esc(m[2])}`:esc(x)}</span>`}).join(''):'+ pozn.'}</button>`}
+function atcLast(o){const d=UI.ofpDirty&&UI.ofpDirty.id===o.ofpId?UI.ofpDirty.data:{};const base=parseHM(ofpVal(o,'w0_ato'))??parseHM(ofpVal(o,'x_off'))??0;let best=null;
+  for(const k of new Set(Object.keys(o.fill||{}).concat(Object.keys(d)).filter(k=>/_note$/.test(k))))noteParts(ofpVal(o,k)).forEach((x,i)=>{const m=/^(\d{2}:\d{2}) /.exec(x);if(!m)return;const t=(parseHM(m[1])-base+1440)%1440;if(!best||t>=best.t)best={k,i,t}});
+  return best}
+function noteBtn(o,key,wpt,LK){const t=ofpVal(o,key);const L=t?atcLast(o):null;
+  return `<button type="button"${self.ETL_ATIS&&ETL_ATIS.nbId?` id="${ETL_ATIS.nbId(o.ofpId,key)}"`:''} class="ofp-notebtn${t?'':' empty'}" data-act="ofp-note" data-id="${esc(o.ofpId)}|${esc(key)}|${esc(wpt)}" aria-label="Poznámka ${esc(wpt)}" ${LK?'disabled':''}>${t?noteParts(t).map((x,i)=>{const m=/^(\d{2}:\d{2}) (.+)$/.exec(x);return `<span${L&&L.k===key&&L.i===i?' class="last"':''}>${m?`<i>${m[1]}</i>${esc(m[2])}`:esc(x)}</span>`}).join(''):'+ pozn.'}</button>`}
 // ATC instructions in flight: the row "TEĎ" sits after the point flown last (by ATO, or by ETO when ATO is missing);
 // what is written there goes to that point's note with the UTC time
 function nowRow(o,key,wpt,label,cols){return `<tr class="nowrow"><td colspan="${cols}"><div class="nowin"><span class="nowtag">▶ TEĎ</span><span class="mono">${esc(label)}</span><button type="button" class="btn sm primary" data-act="ofp-atc" data-id="${esc(o.ofpId)}|${esc(key)}|${esc(wpt)}|${esc(label)}">+ ATC instrukce</button><span class="muted">zapíše se k ${esc(wpt)} s časem UTC</span></div></td></tr>`}
@@ -1511,7 +1514,7 @@ function atcDone(oid,key,t){const m=/(?:^| )DCT ([A-Z0-9]{2,7})(?= |$)/.exec(t);
   const o=ofpOf(oid);if(!o||o.closed||o.void||ofpVal(o,'dv'))return;const {W,skip,lastPassed}=ofpCalc(o);
   const at=+k[1];const j=W.findIndex((p,i)=>i>Math.max(lastPassed,at)&&!p.rvsm&&!skip.has(i)&&p.wpt===m[1]);if(j<0||ofpVal(o,'w'+j+'_dct'))return;ofpDct(oid,j,at)}
 // direct from the last point with an ATO – or from the leg the instruction was written at, when that is further on
-function ofpDct(oid,i,at){const o=ofpOf(oid);if(!o)return;let from=0;o.wpts.forEach((p,k)=>{if(k<i&&!p.rvsm&&parseHM(ofpVal(o,'w'+k+'_ato'))!=null)from=k});if(at!=null&&at<i&&at>from&&!o.wpts[at].rvsm)from=at;ofpSet(oid,'w'+i+'_dct','1');ofpSet(oid,'w'+i+'_dctFrom',String(from));toast(`Direct to ${o.wpts[i].wpt} z ${o.wpts[from].wpt}`)}
+function ofpDct(oid,i,at){const o=ofpOf(oid);if(!o)return;let from=0;const sk=ofpCalc(o).skip;o.wpts.forEach((p,k)=>{if(k<i&&!p.rvsm&&!sk.has(k)&&parseHM(ofpVal(o,'w'+k+'_ato'))!=null)from=k});if(at!=null&&at<i&&at>from&&!o.wpts[at].rvsm)from=at;ofpSet(oid,'w'+i+'_dct','1');ofpSet(oid,'w'+i+'_dctFrom',String(from));toast(`Direct to ${o.wpts[i].wpt} z ${o.wpts[from].wpt}`)}
 // 133355 → 133,355 · 13335 → 133,35 · also accepts 133.355 / 133,355
 // the leading 1 may be left out (33355 → 133,355; 230 → 123,00), like on the keypad
 function fmtFreq(x){let t=String(x||'').trim().replace(/\s/g,'');if(/^[23]/.test(t)||/^1[89]/.test(t))t='1'+t;const m=t.match(/^(\d{3})[.,]?(\d{0,3})$/);if(!m)return null;const mhz=+m[1];if(mhz<108||mhz>137)return null;return m[1]+','+m[2].padEnd(2,'0')}
@@ -1648,14 +1651,34 @@ function ofpCalc(o){
     dcts.push({from:a,to:i,saved:Math.round(saved),min:gs?Math.round(saved/gs*60):0})});
   const savedBefore=i=>dcts.filter(d=>d.to<=i).reduce((x,d)=>x+d.min,0);
   const lastPassed=(()=>{let r=0;W.forEach((p,i)=>{if(!p.rvsm&&!skip.has(i)&&parseHM(ofpVal(o,'w'+i+'_ato'))!=null)r=i});return r})();
-  // ETO: after a passed point, rebase on its actual ATO (+ planned time from there − DCT savings); before it, plan from ATD
-  const lastAto=lastPassed>0?parseHM(ofpVal(o,'w'+lastPassed+'_ato')):null;
-  const etoAdj=(acc,i)=>{const a=parseHM(acc);if(a==null)return '';let t;
-    if(lastAto!=null&&i>lastPassed){const b=parseHM(W[lastPassed].tAcc)||0;t=lastAto+(a-b)-dcts.filter(d=>d.to>lastPassed&&d.to<=i).reduce((x,d)=>x+d.min,0)}
-    else{if(atd==null)return '';t=atd+a-savedBefore(i)}
-    t=((t%1440)+1440)%1440;return pad(Math.floor(t/60))+':'+pad(t%60)};
-  return {atd,nonR,W,dcts,skip,lastPassed,etoAdj};
+  // ETO as on paper: written for every point from the departure time – ATD + planned time (ETE) – and not
+  // recalculated by the points flown or by a direct.
+  const fmtT=t=>{t=((t%1440)+1440)%1440;return pad(Math.floor(t/60))+':'+pad(t%60)};
+  const etoAdj=(acc,i)=>{const a=parseHM(acc);if(a==null||atd==null)return '';return fmtT(atd+a)};
+  // Only for the row TEĎ: where the aircraft most likely is – from the last ATO before the point (else ATD)
+  // + planned time from there − DCT savings. Never shown as ETO.
+  const atoAt=i=>parseHM(ofpVal(o,'w'+i+'_ato'));const prevPassed=[];
+  {let r=-1;W.forEach((p,i)=>{prevPassed[i]=r;if(i>0&&!p.rvsm&&!skip.has(i)&&atoAt(i)!=null)r=i})}
+  const estAt=i=>{const a=parseHM(W[i]&&W[i].tAcc);if(a==null)return null;let t;const k=prevPassed[i]==null?-1:prevPassed[i];
+    if(k>0){const b=parseHM(W[k].tAcc)||0;t=atoAt(k)+(a-b)-dcts.filter(d=>d.to>k&&d.to<=i).reduce((x,d)=>x+d.min,0)}
+    else{if(atd==null)return null;t=atd+a-savedBefore(i)}
+    return ((t%1440)+1440)%1440};
+  return {atd,nonR,W,dcts,skip,lastPassed,etoAdj,estAt};
 }
+// Row TEĎ: after the last point flown – by ATO, or once the estimated time over it has passed (from the last ATO,
+// with DCT savings – not the paper ETO). On a direct the points left out count too, by the time the aircraft is
+// abeam them (share of the route distance between the direct's ends), or once their abeam fuel is written.
+function ofpNowIdx(o){
+  const W=o.wpts||[];if(o.closed||o.void||ofpVal(o,'dv')||ofpLanded(o)||!W.length)return -1;
+  const {atd,skip,dcts,lastPassed,estAt}=ofpCalc(o);const at=i=>parseHM(ofpVal(o,'w'+i+'_ato')),eto=estAt;
+  const abeam=i=>{const d=dcts.find(x=>x.from<i&&i<x.to);if(!d)return null;
+    const t0=at(d.from)!=null?at(d.from):d.from===0?atd:eto(d.from),t1=at(d.to)!=null?at(d.to):eto(d.to);if(t0==null||t1==null)return null;
+    const s=(W[d.to].distAcc||0)-(W[d.from].distAcc||0),fr=s>0?Math.min(1,Math.max(0,((W[i].distAcc||0)-(W[d.from].distAcc||0))/s)):0;
+    return Math.round(t0+((t1-t0+1440)%1440)*fr)%1440};
+  let r=lastPassed;W.forEach((p,i)=>{if(i>r&&skip.has(i)&&num(ofpVal(o,'w'+i+'_fuel'))!=null)r=i});
+  if(atd!=null){const n=parseHM(nowHM());W.forEach((p,i)=>{if(i<=r||p.rvsm)return;const e=skip.has(i)?abeam(i):eto(i);if(e!=null&&((n-e+1440)%1440)<360)r=i})}
+  return r}
+function ofpNowLbl(o,i){const W=o.wpts||[];const {skip}=ofpCalc(o);const nx=W.findIndex((p,j)=>j>i&&!p.rvsm&&!skip.has(j));return (skip.has(i)?'abeam ':'')+(nx<0?'po '+W[i].wpt:W[i].wpt+' → '+W[nx].wpt)}
 // The OFP is split by phase of flight; the crew sees what is current. Opens on the current phase and stays there
 // (viewOfp pins it) – typing on-block or V2 must not switch the page; the crew moves on with the tabs or Pokračovat.
 function ofpPhase(o){
@@ -1753,10 +1776,8 @@ function viewOfp(o,u){
   const fr=(k,lab)=>f[k]?`<tr><td>${lab}</td><td class="r mono">${esc(f[k].time||'')}</td><td class="r mono">${fmtN(f[k].fuel)}</td></tr>`:'';
   const [sc,st]=ofpStatus(o);
   const LK=!!(o.closed||o.void);
-  const nowI=(()=>{if(LK||ofpVal(o,'dv')||ofpLanded(o)||!W.length)return -1;let r=lastPassed;
-    if(atd!=null){const n=parseHM(nowHM());W.forEach((p,i)=>{if(i>r&&!p.rvsm&&!skip.has(i)){const e=parseHM(etoAdj(p.tAcc,i));if(e!=null&&((n-e+1440)%1440)<360)r=i}})}
-    return r})();
-  const nowLbl=i=>{const nx=W.findIndex((p,j)=>j>i&&!p.rvsm&&!skip.has(j));return nx<0?'po '+W[i].wpt:W[i].wpt+' → '+W[nx].wpt};
+  const nowI=LK?-1:ofpNowIdx(o);const nextI=nowI<0?-1:W.findIndex((p,j)=>j>nowI&&!p.rvsm&&!skip.has(j));
+  const nowLbl=i=>ofpNowLbl(o,i);
   const XP=ofpXpts(o);
   const wrows=W.map((p,i)=>{
     if(p.rvsm)return `<tr class="rvsmrow rvsm-only" ${nonR?'hidden':''}><td colspan="3"><b>RVSM</b> ALT DIFF (ft)</td><td colspan="6"><span class="inline" style="gap:6px;max-width:360px">${['lh','sb','rh'].map(x=>`<input type="text" data-of="r${i}_${x}" value="${esc(ofpVal(o,'r'+i+'_'+x))}" ${self.ETL_ATIS&&ETL_ATIS.openNum?'inputmode="none" class="npad" data-sign="1" data-ok="1"':'inputmode="numeric"'} placeholder="${x.toUpperCase()}" aria-label="RVSM ${x.toUpperCase()}" ${LK?'disabled':''}>`).join('')}</span></td></tr>`;
@@ -1766,10 +1787,10 @@ function viewOfp(o,u){
     // a direct already flown (target has an ATO) is history: to correct it, clear that ATO first
     // a point left out by a direct keeps its fuel field – fuel is often checked abeam
     const dctBtn=sk?'<span class="muted" style="font-size:.78rem">vynecháno</span>':LK?(isDct?'<span class="ann info" style="font-size:.62rem">DCT</span>':''):isDct?(passed?`<span class="dct-done"><span class="muted" style="font-size:.78rem">DCT přeletěno</span><button type="button" class="linkbtn" data-act="ofp-dct-undo" data-id="${esc(o.ofpId)}|${i}">zrušit</button></span>`:`<button type="button" class="btn sm" data-act="ofp-dct-undo" data-id="${esc(o.ofpId)}|${i}">Zrušit DCT</button>`):(i>0&&i<lastPassed&&!passed)?'<span class="muted" style="font-size:.78rem">bez ATO</span>':(i>lastPassed&&i>0&&!o.void?`<button type="button" class="btn sm" data-act="ofp-dct" data-id="${esc(o.ofpId)}|${i}" title="ATC: direct to ${esc(p.wpt)}">DCT</button>`:'');
-    return `<tr class="${sk?'skip':''}"><td>${dctBtn}</td><td><b class="mono">${esc(p.wpt)}</b>${isDct?' <span class="ann info" style="font-size:.62rem;padding:0 4px">DCT</span>':''}${p.name?`<br><span class="muted" style="font-size:.78rem">${esc(p.name)}</span>`:''}${d?`<br><span style="font-size:.78rem;color:var(--ok)">z ${esc(W[d.from].wpt)} −${d.saved} NM · −${d.min} min</span>`:''}<div class="wnote">${noteBtn(o,'w'+i+'_note',p.wpt,LK)}</div></td><td class="mono" style="font-size:.84rem">${esc(p.awy)}<br>${esc(p.fl)}</td><td class="r mono">${p.distInt??''}<br><span class="muted">${p.distAcc??''}</span></td><td class="r mono">${esc(p.tAcc)}</td><td class="r mono">${(()=>{const e=sk?'':etoAdj(p.tAcc,i);return !e?'–':!LK&&!ofpVal(o,'w'+i+'_ato')?`<button type="button" class="eto-tap" data-act="ofp-ontime" data-id="${esc(o.ofpId)}|${i}" title="ATO = ETO (on time)">${esc(e)}</button>`:esc(e)})()}</td>
-      <td><input type="text" class="t4 ofp-t${NPI()}" data-of="w${i}_ato" data-eto="${esc(sk?'':(etoAdj(p.tAcc,i)||''))}" value="${esc(ofpVal(o,'w'+i+'_ato'))}" inputmode="${NPM()}" maxlength="5" placeholder="––:––" aria-label="ATO ${esc(p.wpt)}" ${sk||LK?'disabled':''}></td>
+    return `<tr class="${sk?'skip':''}${i===nextI?' nexttgt':''}"><td>${dctBtn}</td><td><b class="mono">${esc(p.wpt)}</b>${isDct?' <span class="ann info" style="font-size:.62rem;padding:0 4px">DCT</span>':''}${p.name?`<br><span class="muted" style="font-size:.78rem">${esc(p.name)}</span>`:''}${d?`<br><span style="font-size:.78rem;color:var(--ok)">z ${esc(W[d.from].wpt)} −${d.saved} NM · −${d.min} min</span>`:''}<div class="wnote">${noteBtn(o,'w'+i+'_note',p.wpt,LK)}</div></td><td class="mono" style="font-size:.84rem">${esc(p.awy)}<br>${esc(p.fl)}</td><td class="r mono">${p.distInt??''}<br><span class="muted">${p.distAcc??''}</span></td><td class="r mono">${esc(p.tAcc)}</td><td class="r mono">${(()=>{const e=sk?'':etoAdj(p.tAcc,i);return !e?'–':!LK&&!ofpVal(o,'w'+i+'_ato')?`<button type="button" class="eto-tap" data-act="ofp-ontime" data-id="${esc(o.ofpId)}|${i}" title="ATO = ETO (on time)">${esc(e)}</button>`:esc(e)})()}</td>
+      <td><input type="text" class="t4 ofp-t${NPI()}" data-of="w${i}_ato" data-now="1" data-eto="${esc(sk?'':(etoAdj(p.tAcc,i)||''))}" value="${esc(sk?'':ofpVal(o,'w'+i+'_ato'))}" inputmode="${NPM()}" maxlength="5" placeholder="––:––" aria-label="ATO ${esc(p.wpt)}" ${sk||LK?'disabled':''}></td>
       <td class="r mono">${fmtN(p.mreq)}</td><td><input type="text" class="ofp-n${NPI()}" data-of="w${i}_fuel" value="${esc(ofpVal(o,'w'+i+'_fuel'))}" inputmode="${NPM()}" aria-label="Palivo ${esc(p.wpt)}"${sk?' placeholder="abeam"':''} ${LK?'disabled':''}><span class="wdiff mono" id="wd-${i}" style="color:${diff==null?'inherit':diff<0?'var(--warn)':'var(--ok)'}">${diff==null?'':(diff>0?'+':'')+fmtN(diff)}</span></td></tr>`}).map((h,i)=>{const xs=XP.filter(x=>+x.after===i).map(x=>xptRow(o,x,LK)).join('');return i===nowI?h+xs+nowRow(o,'w'+i+'_note',W[i].wpt,nowLbl(i),9):h+xs}).join('');
-  const dctSum=dcts.length?`<div class="warnline info">${dcts.map(d=>`DCT <b class="mono">${esc(W[d.from].wpt)} → ${esc(W[d.to].wpt)}</b>: zkráceno o ${d.saved} NM, ~${d.min} min`).join('<br>')}. ETO dalších bodů je posunuté. Plánované palivo (MREQ) zůstává podle OFP.</div>`:'';
+  const dctSum=dcts.length?`<div class="warnline info">${dcts.map(d=>`DCT <b class="mono">${esc(W[d.from].wpt)} → ${esc(W[d.to].wpt)}</b>: zkráceno o ${d.saved} NM, ~${d.min} min`).join('<br>')}. ETO i plánované palivo (MREQ) zůstávají podle plánu.</div>`:'';
   const atl=l?`<dl class="kvgrid"><dt>Ramp ACT (palivo na odlet)</dt><dd class="mono">${fmtN(l.fuelBlk)} lbs <span class="muted">plán ${fmtN(f.rampEst)} · MREQ ${fmtN(f.rampMreq)}</span></dd>
       <dt>Used ACT (spáleno)</dt><dd class="mono">${l.state==='closed'?fmtN(l.fuelBurn)+' lbs':'–'} <span class="muted">plán ${fmtN(f.usedCalc)}</span>${l.state==='closed'&&l.fuelBurn!=null&&f.usedCalc?` <b style="color:${l.fuelBurn>f.usedCalc?'var(--caution)':'var(--ok)'}">${l.fuelBurn>f.usedCalc?'+':''}${fmtN(l.fuelBurn-f.usedCalc)}</b>`:''}</dd>
       <dt>Landing (po přistání)</dt><dd class="mono">${l.state==='closed'?fmtN(l.fuelRem)+' lbs':'–'} <span class="muted">plán ${fmtN(f.fmcRes)}</span></dd>
@@ -2134,7 +2155,7 @@ function ofpDivertPanel(o,LK){
       
       <div class="scroll-x"><table class="plain ofplog manual"><thead><tr><th>#</th><th>Bod · poznámka</th><th>Čas přeletu</th><th>Palivo (lbs)</th></tr></thead><tbody>
       ${rows.map(r=>`<tr><td class="muted mono">${r.i+1}</td><td><input type="text" data-of="m${r.i}_wpt" value="${esc(r.wpt)}" autocapitalize="characters" placeholder="BOD" style="max-width:160px" ${LK?'disabled':''}><div class="wnote">${noteBtn(o,'m'+r.i+'_note',r.wpt||('bod '+(r.i+1)),LK)}</div></td>
-        <td><input type="text" class="t4 ofp-t${NPI()}" data-of="m${r.i}_ato" value="${esc(r.ato)}" inputmode="${NPM()}" maxlength="5" placeholder="––:––" aria-label="ATO ${esc(r.wpt||'')}" ${LK?'disabled':''}></td>
+        <td><input type="text" class="t4 ofp-t${NPI()}" data-of="m${r.i}_ato" data-now="1" value="${esc(r.ato)}" inputmode="${NPM()}" maxlength="5" placeholder="––:––" aria-label="ATO ${esc(r.wpt||'')}" ${LK?'disabled':''}></td>
         <td><input type="text" class="ofp-n${NPI()}" data-of="m${r.i}_fuel" value="${esc(r.fuel)}" inputmode="${NPM()}" aria-label="Palivo ${esc(r.wpt||'')}" ${LK?'disabled':''}></td></tr>${live&&r.i===li?nowRow(o,'m'+r.i+'_note',lbM(r),lbM(r)+(nxt?' → '+lbM(nxt):''),4):''}`).join('')}</tbody></table></div>
       ${LK?'':`<div class="chips"><button type="button" class="btn sm" data-act="ofp-dv-add" data-id="${oid}">${ICON.plus}Další bod</button></div>`}</div>`;
   }
@@ -2146,7 +2167,7 @@ function ofpDivertPanel(o,LK){
     <div class="scroll-x"><table class="plain ofplog"><thead><tr><th>WPT · poznámka</th><th>AWY / FL</th><th class="r">Dist</th><th class="r">Čas</th><th class="r">ETO</th><th>ATO</th><th class="r">MREQ</th><th>Palivo ACT · ±</th></tr></thead><tbody>
     ${rows.filter(r=>!r.rvsm).map(({p,i,eto,diff,pre})=>`<tr><td><b class="mono">${esc(p.wpt)}</b>${p.name?`<br><span class="muted" style="font-size:.78rem">${esc(p.name)}</span>`:''}<div class="wnote">${noteBtn(o,pre+i+'_note',p.wpt,LK)}</div></td><td class="mono">${esc(p.awy||'')}<br><span class="muted">${esc(p.fl||'')}</span></td>
       <td class="r mono">${p.distInt??''}<br><span class="muted">${p.distAcc??''}</span></td><td class="r mono">${esc(p.tAcc||'')}</td><td class="r mono"><b>${eto||'–'}</b></td>
-      <td><input type="text" class="t4 ofp-t${NPI()}" data-of="${pre}${i}_ato" value="${esc(ofpVal(o,pre+i+'_ato'))}" inputmode="${NPM()}" maxlength="5" placeholder="––:––" aria-label="ATO ${esc(p.wpt)}" ${LK?'disabled':''}></td>
+      <td><input type="text" class="t4 ofp-t${NPI()}" data-of="${pre}${i}_ato" data-now="1" value="${esc(ofpVal(o,pre+i+'_ato'))}" inputmode="${NPM()}" maxlength="5" placeholder="––:––" aria-label="ATO ${esc(p.wpt)}" ${LK?'disabled':''}></td>
       <td class="r mono">${fmtN(p.mreq)}</td><td><input type="text" class="ofp-n${NPI()}" data-of="${pre}${i}_fuel" value="${esc(ofpVal(o,pre+i+'_fuel'))}" inputmode="${NPM()}" aria-label="Palivo ${esc(p.wpt)}" ${LK?'disabled':''}><span class="wdiff mono" style="color:${diff==null?'inherit':diff<0?'var(--warn)':'var(--ok)'}">${diff==null?'':(diff>0?'+':'')+fmtN(diff)}</span></td></tr>${live&&i===li?nowRow(o,pre+i+'_note',p.wpt,p.wpt+nxA(i),8):''}`).join('')}</tbody></table></div></div>`;
 }
 function ofpMissing(o){
@@ -3912,7 +3933,7 @@ document.addEventListener('click',e=>{
       if(act==='ofp-dct')ofpDct(oid,i);
       else{const ato=ofpVal(o,'w'+i+'_ato');const undo=()=>{ofpSet(oid,'w'+i+'_dct','');ofpSet(oid,'w'+i+'_dctFrom','')};
         // a direct already flown: cancelling it also clears the ATO of its target point – ask first
-        if(parseHM(ato)!=null){const w=o.wpts[i].wpt;openSheet('Zrušit DCT '+w,`<p>Direct na <b class="mono">${esc(w)}</b> je už přeletěný – bod má ATO <b class="mono">${esc(ato)}</b>. Zrušením directu se smaže i toto ATO a ETO dalších bodů se přepočítají.</p>`,{submit:'Zrušit DCT a smazat ATO',focus:false,onSubmit:async()=>{ofpSet(oid,'w'+i+'_ato','');undo();ofpFlush();closeSheet();render();toast('DCT zrušen')}});break}
+        if(parseHM(ato)!=null){const w=o.wpts[i].wpt;openSheet('Zrušit DCT '+w,`<p>Direct na <b class="mono">${esc(w)}</b> je už přeletěný – bod má ATO <b class="mono">${esc(ato)}</b>. Zrušením directu se smaže i toto ATO.</p>`,{submit:'Zrušit DCT a smazat ATO',focus:false,onSubmit:async()=>{ofpSet(oid,'w'+i+'_ato','');undo();ofpFlush();closeSheet();render();toast('DCT zrušen')}});break}
         undo()}
       ofpFlush();render();break}
     case 'ofp-back':ofpFlush();UI.ofpId=null;render();window.scrollTo(0,0);break;
@@ -3952,7 +3973,9 @@ document.addEventListener('click',e=>{
     case 'ftl-export':exportFtl();break;
     case 'ofp-all':UI.ofpAll=true;render();break;
     case 'ofp-note':{const [oid,key,...w]=id.split('|');const wp=w.join('|');if(self.ETL_ATIS&&ETL_ATIS.openAtc){ETL_ATIS.openAtc(oid,key,wp,atcPts(ofpOf(oid),key),wp);break}openNoteEditor(oid,key,wp);break}
-    case 'ofp-atc':{const [oid,key,wp,...lb]=id.split('|');if(self.ETL_ATIS&&ETL_ATIS.openAtc)ETL_ATIS.openAtc(oid,key,lb.join('|'),atcPts(ofpOf(oid),key),wp);else openNoteEditor(oid,key,wp);break}
+    case 'ofp-atc':{let [oid,key,wp,...lb]=id.split('|');let lbl=lb.join('|');const o=ofpOf(oid);
+      if(o&&/^w\d+_note$/.test(key)){const i=ofpNowIdx(o);if(i>=0&&'w'+i+'_note'!==key){key='w'+i+'_note';wp=o.wpts[i].wpt;lbl=ofpNowLbl(o,i);render()}}
+      if(self.ETL_ATIS&&ETL_ATIS.openAtc)ETL_ATIS.openAtc(oid,key,lbl,atcPts(o,key),wp);else openNoteEditor(oid,key,wp);break}
     case 'note-tab':case 'note-fl':case 'note-add':case 'note-del':noteAction(act,id);break;
     case 'rec-del':openRecDel(id);break;
     case 'rec-del-ac':openRecDelAc(id);break;
@@ -4180,4 +4203,9 @@ themeApply(themeGet());try{window.matchMedia('(prefers-color-scheme: dark)').add
 rebuild();render();initDb();
 checkOffline();if('serviceWorker' in navigator){navigator.serviceWorker.ready.then(()=>setTimeout(checkOffline,500)).catch(()=>{});navigator.serviceWorker.addEventListener('controllerchange',()=>setTimeout(checkOffline,500))}
 setInterval(()=>{if(off.ready!==true)checkOffline()},15000);
+setInterval(()=>{const b=document.querySelector('.nowrow [data-act="ofp-atc"]');if(!b||document.hidden)return;
+  const ae=document.activeElement;if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))return;
+  if(document.querySelector('#sheet:not([hidden])'))return;const dk=document.getElementById('akdock');if(dk&&!dk.hidden)return;
+  const [oid,key]=b.dataset.id.split('|');if(!/^w\d+_note$/.test(key))return;const o=ofpOf(oid);if(!o)return;
+  const i=ofpNowIdx(o);if(i>=0&&'w'+i+'_note'!==key)render()},30000);
 })();

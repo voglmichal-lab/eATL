@@ -1,0 +1,22 @@
+eTechLog – změna Z-082
+Verze: 0.7.44 (navazuje na Z-078 / 0.7.40; obsahuje Z-080 a Z-081, které se nenahrávaly)
+
+V Supabase se nic nespouští. config.js se nemění.
+
+ATIS – vítr a stav dráhy pro každou dráhu zvlášť
+- Když je v RWY víc drah (+ RWY, např. 24/30L), má klávesnice VÍTR a STAV RWY nahoře přepínač
+  „Pro dráhu: RWY 24 · RWY 30L“. Plná = ta, pro kterou se právě píše; titulek ukazuje totéž (VÍTR · RWY 30L).
+- Postup: napsat hodnotu pro první dráhu, ťuknout RWY 30L, napsat hodnotu pro ni. Ťuknutím zpět na RWY 24 jde opravit první.
+- Do OFP a PDF: RWY 24/30L · 24: RWYCC 5/5/5 WET / 30L: RWYCC 3/3/3 ST WATER · 24: 250/08 / 30L: 240/12
+- Jeden vítr pro celé letiště se píše jako dosud – bez čísla dráhy. Stav dráhy má při víc drahách číslo dráhy vždy,
+  aby bylo jasné, ke které patří.
+- První dráha je pořád ta vaše: její vítr a stav zůstávají tam, kde je čte zbytek aplikace.
+- Když se dráha z RWY smaže, její vítr a stav se přestanou zobrazovat. „Celý jiný“ (nový ATIS) smaže i další dráhy.
+
+Z Z-081: oprava přepsání času ve shrnutí letu, NOW u ATO, zvýraznění bodu, na který se letí, a poslední ATC instrukce,
++/− v ATC klávesnici, výška v clearance i 10000 ft a víc, víc drah v ATIS (+ RWY).
+Z Z-080: ETO jako na papíře (ATD + ETE), řádek TEĎ podle hodin, u vynechaného bodu jen palivo abeam, rychlé poznámky
+RWY SLIPPERY / RWY TREATED, méně ztlumených kláves u METARu, tah prstem po klávesnici neposouvá stránku.
+
+Návrat na předchozí verzi: nahrát všechny soubory z eatl-Z-078-v0.7.40.zip.
+Druhá dráha a její vítr / stav zůstanou v datech; starší verze ukáže jen první dráhu a její hodnoty.

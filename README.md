@@ -116,8 +116,11 @@ Data se jen doplní, nic se nepřepíše ani nezdvojí. Převzaté záznamy ode�
      olej, závady, chybějící položky OFP → *Potvrdit a zapsat do ATL* (podpis kapitána).
    Bod vynechaný directem má dál pole pro palivo (*abeam*) – palivo se často kontroluje i na úrovni bodu; ATO se u něj nezadává
    a mezi chybějícími položkami se nepočítá.
+   **ETO** jako na papíře: pro všechny body z času odletu – ATD + plánovaný čas (ETE). Nepřepočítává se podle přeletěných
+   bodů ani po directu (od 0.7.42); úsporu directu ukazuje cílový bod (*z LKPR −56 NM · −9 min*).
    Navigační log: ATO a palivo u bodů se píšou na klávesnici eTechLogu (ATO stačí minutami: 40 → 10:40). Klávesa **ON TIME**
-   zapíše ETO bodu jako ATO a skočí na palivo; bez klávesnice stačí **klepnout na ETO** (u bodu bez ATO). Řádek RVSM má klávesu **OK**.
+   zapíše ETO bodu jako ATO a skočí na palivo, vedle ní **NOW** zapíše aktuální čas UTC (od 0.7.43, také skočí na palivo);
+   bez klávesnice stačí **klepnout na ETO** (u bodu bez ATO). Řádek RVSM má klávesu **OK**.
    Instrukce u bodu jsou pod sebou, tabulka se do šířky neroztahuje.
    Navigační log: DCT, který je už přeletěný (cílový bod má ATO), má u sebe „DCT přeletěno · zrušit“ – zrušení se nejdřív zeptá,
    protože smaže i ATO cílového bodu. ATO letiště odletu = čas vzletu a ATO cílového letiště (při divertu letiště divertu)
@@ -262,6 +265,17 @@ na vlastní klávesnici eTechLogu místo klávesnice iPadu. Ťuknutím na polí�
 - **Stav dráhy** jak zazní (pořadí jako v runway condition report): číslice = RWYCC (5 5 5 = 5/5/5), **pokrytí** 25 / 50 / 75 / 100 %,
   **mm** a číslice = hloubka volné kontaminace (voda, slush, sníh), povrch (DRY, WET, ST WATER…). Jednou pro celou dráhu, po třetinách
   jen když se liší: `RWYCC 5/5/5 100% WET`, `RWYCC 5/3/5 25/100/50% WET/ST WATER/WET`, `RWYCC 2/2/2 100% 6 mm ST WATER`.
+- **Víc drah v užívání** (od 0.7.43): nejdřív vaše dráha, pak **+ RWY** a další (nejvýš tři): `RWY 24/30L`. První dráha je
+  ta platná pro vás – z ní berou TAXI, STAR a ATIS ARR; ostatní jsou za lomítkem. ⌫ maže od konce.
+  Vítr a stav dráhy se dají zapsat pro každou dráhu zvlášť (od 0.7.44): při víc drahách je nad klávesnicí větru a STAV RWY
+  přepínač **Pro dráhu: RWY 24 · RWY 30L** (plná = ta, pro kterou se píše). Do OFP: `24: RWYCC 5/5/5 WET / 30L: RWYCC 3/3/3
+  ST WATER · 24: 250/08 / 30L: 240/12`. Jeden vítr pro celé letiště se píše jako dosud, bez čísla dráhy; stav dráhy má
+  při víc drahách číslo vždy. Hodnoty první dráhy zůstávají tam, kde je čte zbytek aplikace.
+- Kluzká nebo ošetřená dráha: rychlé poznámky **RWY SLIPPERY** a **RWY TREATED** (od 0.7.42 ve výchozí sadě; kdo má
+  sadu rychlých poznámek upravenou, přidá si je v nastavení klávesnice).
+- Ztlumené klávesy: u větru, dohlednosti, RVR, oblačnosti a jevů zůstávají všechny klávesy METARu jasné (CAVOK hned
+  po větru); ztlumení zůstává u přiblížení a dráhy a u polí jen na číslice (TL, teplota/rosný bod, QNH).
+- Tah prstem po klávesnici neposouvá stránku pod ní (od 0.7.42); stránka se posouvá tahem nad klávesnicí.
 - **ILS** s variantou Z / Y / X a **CAT II**, RVR, vítr s nárazy (gusting) a variable between (240V320).
 - **Trend:** TEMPO / BECMG nahoře, pak stejně jako v ATIS – vítr 2 5 0 1 7 G 2 7 = 250/17G27, dohlednost, jevy, oblačnost
   (`TEMPO 250/17G27 4000 −SHRA BKN015CB`). NOSIG jedním ťuknutím.
@@ -282,7 +296,8 @@ na vlastní klávesnici eTechLogu místo klávesnice iPadu. Ťuknutím na polí�
   Jiná procedura: tlačítko s bodem z OFP (KOK…) a doplní se číslo a písmeno. Bez SID: STRAIGHT (straight ahead), PASSING a výška,
   LEFT / RIGHT a HDG s kurzem, nebo jen HDG a tři číslice. Clearance limit se nezapisuje.
   Místo STAR jen bod příletové tratě: **DCT** a bod (W W 6 7 3 = DCT WW673).
-- **Výška v odletové clearance:** jedna až tři číslice = letová hladina (8 0 = FL80), čtyři a víc = stopy (5 0 0 0 = 5000 ft);
+- **Výška v odletové clearance:** jedna až tři číslice = letová hladina (8 0 = FL80), čtyři nebo pět = stopy (5 0 0 0 = 5000 ft,
+  od 0.7.43 i 1 2 0 0 0 = 12000 ft; 1000–1900 počká na pátou číslici nebo Další ›);
   klávesa FL není nutná. Číslice napsané hned v prázdném poli SID jdou do výšky – plán SID zůstane nabídnutý k potvrzení ✓.
 - **Příletová clearance** výšku nemá: STAR (nebo DCT bod / HDG), APP a RWY. Číslice v prázdném poli STAR jdou do RWY.
   Přiblížení a dráhu v příletové clearance nabídne z ATIS ARR. Dříve použité hodnoty na letišti (SID, dráhy, TL, výšky,
@@ -344,8 +359,15 @@ na vlastní klávesnici eTechLogu místo klávesnice iPadu. Ťuknutím na polí�
 
 ## ATC instrukce za letu
 V navigačním logu je řádek **▶ TEĎ** za bodem, který letadlo přeletělo naposledy (podle ATO, chybí-li, podle ETO).
+Od 0.7.42 se posouvá sám podle hodin (kontrola každých 30 s, ne během psaní) a **+ ATC instrukce** vždy zapíše
+k bodu, kde letadlo je teď. Řádek se řídí odhadem průletu – od posledního ATO a s úsporou directu (ne zobrazeným ETO,
+to zůstává podle plánu). Na directu jde i přes vynechané body – podle času, kdy je letadlo na jejich úrovni
+(*abeam VNV → LATRO*, poměr vzdálenosti mezi začátkem a cílem directu), nebo jakmile je u bodu zapsané palivo abeam.
+Bod, na který se letí (první za řádkem TEĎ), má modrý pruh vlevo a modrý název; poslední zapsaná instrukce letu je
+lehce zvýrazněná (od 0.7.43).
 **+ ATC instrukce** otevře klávesnici eTechLogu: CLB, DES, FL, HDG, LEFT / RIGHT, DCT, SPD, M., FREQ, QNH, SQ, HOLD,
-EXPECT, MAINT, OWN NAV, písmena (ABC) a číslice. **Přidat ›** zapíše instrukci s časem UTC (`06:30 CLB FL360`)
+EXPECT, MAINT, OWN NAV, písmena (ABC) a číslice; **+/−** za číslem přepíná *or greater / or less* (`RATE 2000+`,
+`RATE 1500-`, od 0.7.43). **Přidat ›** zapíše instrukci s časem UTC (`06:30 CLB FL360`)
 a hned jde psát další; **Hotovo** zavře. Instrukce se ukládají jako poznámky toho bodu (i v PDF) – tlačítko poznámky
 u kteréhokoli bodu otevře stejnou klávesnici, volný text s diakritikou přes *Text z iPadu*.
 - Druhý direct za bod prvního directu ho nahradí (DCT LANUX, pak DCT VLM): počítá se jen ten platný, úspora se nesčítá.
