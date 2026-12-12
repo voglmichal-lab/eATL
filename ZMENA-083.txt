@@ -1,0 +1,15 @@
+eTechLog – změna Z-083
+Verze: 0.7.45 (navazuje na Z-082 / 0.7.44)
+
+V Supabase se nic nespouští. config.js se nemění.
+
+Řádek ▶ TEĎ
+- Na directu stojí řádek hned nad bodem, na který se letí – „LHBP → TOD (DCT)“. Vynechané (přeškrtnuté) body
+  jsou nad ním, bod directu pod ním je zvýrazněný. Dřív šel řádek po vynechaných bodech podle času, kdy je
+  letadlo na jejich úrovni, takže po directu zůstával skoro nahoře.
+- + ATC instrukce na directu zapíše k poslednímu vynechanému bodu, tedy hned nad řádek (jako jinde: instrukce
+  jsou vždy těsně nad lištou).
+- Po přeletu bodu (ATO, nebo uplynutí odhadovaného času) se řádek posune dál jako dosud.
+- Oprava: posun podle hodin se zastavil, když po zavření klávesnice křížkem zůstalo vybrané pole (ATO, palivo).
+
+Návrat na předchozí verzi: nahrát všechny soubory z eatl-Z-082-v0.7.44.zip.

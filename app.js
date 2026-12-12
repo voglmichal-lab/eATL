@@ -1666,19 +1666,19 @@ function ofpCalc(o){
   return {atd,nonR,W,dcts,skip,lastPassed,etoAdj,estAt};
 }
 // Row TEĎ: after the last point flown – by ATO, or once the estimated time over it has passed (from the last ATO,
-// with DCT savings – not the paper ETO). On a direct the points left out count too, by the time the aircraft is
-// abeam them (share of the route distance between the direct's ends), or once their abeam fuel is written.
+// with DCT savings – not the paper ETO). On a direct it stands right above the point flown to: the points left out are
+// behind it, and what is written goes to the last of them (the row just above the bar).
 function ofpNowIdx(o){
   const W=o.wpts||[];if(o.closed||o.void||ofpVal(o,'dv')||ofpLanded(o)||!W.length)return -1;
-  const {atd,skip,dcts,lastPassed,estAt}=ofpCalc(o);const at=i=>parseHM(ofpVal(o,'w'+i+'_ato')),eto=estAt;
-  const abeam=i=>{const d=dcts.find(x=>x.from<i&&i<x.to);if(!d)return null;
-    const t0=at(d.from)!=null?at(d.from):d.from===0?atd:eto(d.from),t1=at(d.to)!=null?at(d.to):eto(d.to);if(t0==null||t1==null)return null;
-    const s=(W[d.to].distAcc||0)-(W[d.from].distAcc||0),fr=s>0?Math.min(1,Math.max(0,((W[i].distAcc||0)-(W[d.from].distAcc||0))/s)):0;
-    return Math.round(t0+((t1-t0+1440)%1440)*fr)%1440};
-  let r=lastPassed;W.forEach((p,i)=>{if(i>r&&skip.has(i)&&num(ofpVal(o,'w'+i+'_fuel'))!=null)r=i});
-  if(atd!=null){const n=parseHM(nowHM());W.forEach((p,i)=>{if(i<=r||p.rvsm)return;const e=skip.has(i)?abeam(i):eto(i);if(e!=null&&((n-e+1440)%1440)<360)r=i})}
+  const {atd,skip,lastPassed,estAt}=ofpCalc(o);let r=lastPassed;
+  if(atd!=null){const n=parseHM(nowHM());W.forEach((p,i)=>{if(i<=r||p.rvsm||skip.has(i))return;const e=estAt(i);if(e!=null&&((n-e+1440)%1440)<360)r=i})}
+  const nx=W.findIndex((p,j)=>j>r&&!p.rvsm&&!skip.has(j));
+  if(nx>0)for(let j=nx-1;j>r;j--)if(!W[j].rvsm&&skip.has(j)){r=j;break}
   return r}
-function ofpNowLbl(o,i){const W=o.wpts||[];const {skip}=ofpCalc(o);const nx=W.findIndex((p,j)=>j>i&&!p.rvsm&&!skip.has(j));return (skip.has(i)?'abeam ':'')+(nx<0?'po '+W[i].wpt:W[i].wpt+' → '+W[nx].wpt)}
+// on a direct the label is the direct itself: LHBP → TOD
+function ofpNowLbl(o,i){const W=o.wpts||[];const {skip,dcts}=ofpCalc(o);
+  if(skip.has(i)){const d=dcts.find(x=>x.from<i&&i<x.to);if(d)return W[d.from].wpt+' → '+W[d.to].wpt+' (DCT)'}
+  const nx=W.findIndex((p,j)=>j>i&&!p.rvsm&&!skip.has(j));return nx<0?'po '+W[i].wpt:W[i].wpt+' → '+W[nx].wpt}
 // The OFP is split by phase of flight; the crew sees what is current. Opens on the current phase and stays there
 // (viewOfp pins it) – typing on-block or V2 must not switch the page; the crew moves on with the tabs or Pokračovat.
 function ofpPhase(o){
@@ -4204,7 +4204,7 @@ rebuild();render();initDb();
 checkOffline();if('serviceWorker' in navigator){navigator.serviceWorker.ready.then(()=>setTimeout(checkOffline,500)).catch(()=>{});navigator.serviceWorker.addEventListener('controllerchange',()=>setTimeout(checkOffline,500))}
 setInterval(()=>{if(off.ready!==true)checkOffline()},15000);
 setInterval(()=>{const b=document.querySelector('.nowrow [data-act="ofp-atc"]');if(!b||document.hidden)return;
-  const ae=document.activeElement;if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))return;
+  const ae=document.activeElement;if(ae&&ae.matches&&ae.matches('textarea,select,input:not(.npad):not([type=checkbox]):not([type=radio]):not([type=button])'))return;
   if(document.querySelector('#sheet:not([hidden])'))return;const dk=document.getElementById('akdock');if(dk&&!dk.hidden)return;
   const [oid,key]=b.dataset.id.split('|');if(!/^w\d+_note$/.test(key))return;const o=ofpOf(oid);if(!o)return;
   const i=ofpNowIdx(o);if(i>=0&&'w'+i+'_note'!==key)render()},30000);

@@ -361,8 +361,9 @@ na vlastní klávesnici eTechLogu místo klávesnice iPadu. Ťuknutím na polí�
 V navigačním logu je řádek **▶ TEĎ** za bodem, který letadlo přeletělo naposledy (podle ATO, chybí-li, podle ETO).
 Od 0.7.42 se posouvá sám podle hodin (kontrola každých 30 s, ne během psaní) a **+ ATC instrukce** vždy zapíše
 k bodu, kde letadlo je teď. Řádek se řídí odhadem průletu – od posledního ATO a s úsporou directu (ne zobrazeným ETO,
-to zůstává podle plánu). Na directu jde i přes vynechané body – podle času, kdy je letadlo na jejich úrovni
-(*abeam VNV → LATRO*, poměr vzdálenosti mezi začátkem a cílem directu), nebo jakmile je u bodu zapsané palivo abeam.
+to zůstává podle plánu). Na directu stojí řádek hned nad bodem, na který se letí (*LHBP → TOD (DCT)*), vynechané body
+jsou nad ním; instrukce se zapíše k poslednímu z nich, tedy hned nad řádek (od 0.7.45). Překreslení podle hodin
+nebrzdí pole klávesnice eTechLogu, které zůstalo vybrané po zavření klávesnice (×).
 Bod, na který se letí (první za řádkem TEĎ), má modrý pruh vlevo a modrý název; poslední zapsaná instrukce letu je
 lehce zvýrazněná (od 0.7.43).
 **+ ATC instrukce** otevře klávesnici eTechLogu: CLB, DES, FL, HDG, LEFT / RIGHT, DCT, SPD, M., FREQ, QNH, SQ, HOLD,
