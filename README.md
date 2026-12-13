@@ -282,6 +282,10 @@ na vlastní klávesnici eTechLogu místo klávesnice iPadu. Ťuknutím na polí�
   pohyb prstu (turbulence); když prst sjede na jinou klávesu nebo se posune víc, nezapíše se nic. Stisknutá klávesa hned
   ztmavne.
 - Vítr se v přepisu ATIS píše se stupni a uzly (od 0.7.47): `250° 08 kt`, `250° 08G18 kt`, `VRB 03 kt`, `250° 08 kt 220V280`.
+  Řádek uložený starší verzí (`030/04`) se u otevřeného letu při zobrazení přepíše do nového tvaru (od 0.7.48).
+- **Zvýraznění pole ATIS** (od 0.7.48): dlouhé podržení pole (asi 1,2 s; podél spodní hrany se plní tenký proužek) ho
+  světle žlutě zvýrazní – např. vítr, když je to to hlavní. Znovu podržet = zrušit. Platí pro to pole letu (ATIS DEP / ARR /
+  divert), zůstane i u nového písmene ATIS a po restartu. Řádek do OFP se tím nemění. Krátké ťuknutí pole otevře jako dřív.
 - **ILS** s variantou Z / Y / X a **CAT II**, RVR, vítr s nárazy (gusting) a variable between (240V320).
 - **Trend:** TEMPO / BECMG nahoře, pak stejně jako v ATIS – vítr 2 5 0 1 7 G 2 7 = 250/17G27, dohlednost, jevy, oblačnost
   (`TEMPO 250/17G27 4000 −SHRA BKN015CB`). NOSIG jedním ťuknutím.
@@ -308,7 +312,8 @@ na vlastní klávesnici eTechLogu místo klávesnice iPadu. Ťuknutím na polí�
 - **Příletová clearance** výšku nemá: STAR (nebo DCT bod / HDG), APP a RWY. Číslice v prázdném poli STAR jdou do RWY.
   Přiblížení a dráhu v příletové clearance nabídne z ATIS ARR. Dříve použité hodnoty na letišti (SID, dráhy, TL, výšky,
   frekvence) se nabízejí z ostatních OFP.
-- Do OFP, PDF a kontroly vyplnění jde jeden normalizovaný řádek (např. `INFO K · ILS · RWY 26 · TL60 · 240/10 · 9999 · FEW020 · 12/05 · Q1018 · NOSIG`).
+- Do OFP, PDF a kontroly vyplnění jde jeden normalizovaný řádek (např. `INFO K · ILS · RWY 26 · TL60 · 240° 10 kt · 9999 · FEW020 · 12/05 · Q1018 · NOSIG`).
+  Pod polem je bez popisku, oddělený tenkou čárkovanou čarou (od 0.7.48); prázdný se neukazuje.
   Pod polem je poznámka (klávesnice iPadu) a rychlé poznámky (BIRDS, GNSS RFI…).
 
 ### Taxi clearance

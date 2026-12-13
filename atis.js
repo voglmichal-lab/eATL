@@ -241,8 +241,8 @@ function load(o, key) {
   if ((t === 'taxi' || t === 'taxiA') && !Array.isArray(v.via)) v.via = [];
   return { v, note: String(st.note || ''), saved: true, text, prev: Array.isArray(st.prev) ? st.prev.slice(-5) : [] };
 }
-function save(o, key, st) {
-  LAST_ED[o.ofpId + '|' + key] = Date.now();
+function save(o, key, st, quiet) {
+  if (!quiet) LAST_ED[o.ofpId + '|' + key] = Date.now();
   const line = lineOf(FIELDS[key].type, st.v, (st.note || '').trim());
   API.ofpSet(o.ofpId, 'k_' + key, JSON.stringify(Object.assign({ v: st.v, note: st.note || '', line }, st.prev && st.prev.length ? { prev: st.prev.slice(-5) } : {})));
   API.ofpSet(o.ofpId, key, line);
@@ -712,6 +712,13 @@ function ctxOf(oid, key) {
   const o = API.ofpOf(oid); if (!o || o.closed || o.void) return null;
   const st = load(o, key); return { o, key, type: FIELDS[key].type, v: st.v, st, prev: st.prev, L: slotsOf(FIELDS[key].type) };
 }
+// ATIS: a really long press on a box marks it lightly (what matters most on this broadcast, e.g. the wind); again unmarks.
+// Kept per field of the flight (h_atisDep = "wind,cond"), so a new ATIS letter keeps it; the line to the OFP does not change.
+const HOLD_MS = 1200;
+const hiOf = (o, key) => String(API.ofpVal(o, 'h_' + key) || '').split(',').filter(Boolean);
+function hiToggle(oid, key, k) {
+  const o = API.ofpOf(oid); if (!o || o.closed || o.void) return; const a = hiOf(o, key), j = a.indexOf(k);
+  if (j >= 0) a.splice(j, 1); else a.push(k); API.ofpSet(oid, 'h_' + key, a.join(',')); refreshField(oid, key) }
 function slotHTML(f, i, s) {
   const on = !!(ACT && ACT.oid === f.o.ofpId && ACT.key === f.key && ACT.s === i), val = s.k === 'rwy' ? rwyText(f.v, on) : f.type === 'atis' && PER.includes(s.k) ? perText(f.v, s.k, on) : fmtSlot(s.k, f.v[s.k], on);
   const g = !val && s.ghost ? ghostVal(f, s.k) : '';
@@ -731,7 +738,8 @@ function slotHTML(f, i, s) {
   const last = f.type === 'atis' && f.prev && f.prev.length ? f.prev[f.prev.length - 1] : null;
   const same = !!(last && val && s.k !== 'info' && last.info !== f.v.info && last.v && JSON.stringify(last.v[s.k]) === JSON.stringify(f.v[s.k]));
   if (same) inner = `<span><span class="sv${wrap}">${esc(val)}</span><span class="gtag">= ${esc(last.info)}</span></span>`;
-  return `<button type="button" class="ak-slot${s.w ? ' wide' : ''}${g ? ' ghost' : ''}${same ? ' carry' : ''}${on ? ' on' : ''}${on && ACT.fresh ? ' fresh' : ''}" data-ak-slot="${i}" data-ak-f="${f.key}" data-ak-o="${esc(f.o.ofpId)}" aria-pressed="${on}"><span class="sl">${esc(s.l)}</span>${inner}</button>`;
+  const hl = f.type === 'atis' && hiOf(f.o, f.key).includes(s.k);
+  return `<button type="button" class="ak-slot${s.w ? ' wide' : ''}${g ? ' ghost' : ''}${same ? ' carry' : ''}${hl ? ' hl' : ''}${on ? ' on' : ''}${on && ACT.fresh ? ' fresh' : ''}" data-ak-slot="${i}" data-ak-f="${f.key}" data-ak-o="${esc(f.o.ofpId)}" aria-pressed="${on}"><span class="sl">${esc(s.l)}</span>${inner}</button>`;
 }
 function slotsHTML(f) {
   const show = (s, i) => !s.skip || hasVal(f, i) || (ACT && ACT.oid === f.o.ofpId && ACT.key === f.key && ACT.s === i);
@@ -745,10 +753,8 @@ function timeHTML(f) {
   if (f.type !== 'atis') return ''; const i = f.L.findIndex(s => s.k === 'time'); if (i < 0) return '';
   return slotHTML(f, i, f.L[i]).replace('class="ak-slot', 'class="ak-slot mini hdr');
 }
-function outHTML(f) {
-  const line = f.st.text;
-  return `<span class="label">Do OFP</span><span class="mono">${line ? esc(line) : '<span class="muted">–</span>'}</span>`;
-}
+// the line that goes to the OFP – no label, a thin line above it parts it from the boxes and notes (empty: nothing shown)
+function outHTML(f) { const line = f.st.text; return line ? `<span class="mono">${esc(line)}</span>` : '' }
 function remsHTML(f) {
   const r = userCfg().rem; if (!r.length) return '';
   return '<span class="label">Rychle do poznámky</span>' + r.map(x => `<button type="button" class="ak-rem" data-ak-rem="${esc(x)}" data-ak-f="${f.key}" data-ak-o="${esc(f.o.ofpId)}">${esc(x.replace(/_/g, '…'))}</button>`).join('');
@@ -767,6 +773,8 @@ function field(o, key, locked) {
   const head = `<div class="atf-h"><span class="label">${esc(F0.title)}</span><span class="mono muted">${esc(apt)}${F0.type === 'clr' && o.des ? ' → ' + esc(o.des) : ''}</span>${tm}${F0.type === 'atis' && !(locked || o.closed || o.void) ? `<span class="sp"></span><button type="button" class="btn sm" data-ak-new="${key}" data-ak-o="${esc(o.ofpId)}">Nový ATIS</button>` : ''}</div>`;
   if (locked || o.closed || o.void) return `<div class="atf">${head}<p class="mono atf-ro">${esc(API.ofpVal(o, key) || '–')}</p></div>`;
   const st = load(o, key), f = { o, key, type: F0.type, v: st.v, st, prev: st.prev, L: slotsOf(F0.type) };
+  // a line stored by an older version (wind 030/04) is written again in today's form while the flight is open
+  if (st.saved) { const ln = lineOf(F0.type, st.v, (st.note || '').trim()); if (ln !== st.text) { save(o, key, st, true); st.text = ln } }
   return `<div class="atf" id="${id}">${head}
     <div class="ak-slots" id="${id}-sl" role="group" aria-label="${esc(F0.title)}">${slotsHTML(f)}</div>
     <div class="atf-note" data-keep><input type="text" id="${id}-nt" data-ak-note="${key}" data-ak-o="${esc(o.ofpId)}" value="${esc(st.note)}" placeholder="Poznámka klávesnicí iPadu, jen výjimečně" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Poznámka ${esc(F0.title)}"></div>
@@ -1316,7 +1324,22 @@ function bind(api) {
     if (!same || !d.k.isConnected || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 18 || Date.now() - d.t > 1500) return;
     KSKIP = Date.now(); press(d.k.dataset.ak) }, true);
   document.addEventListener('pointercancel', () => { if (KDOWN) KDOWN.k.classList.remove('down'); KDOWN = null }, true);
+  // long press on an ATIS box: a thin bar fills along its bottom edge, at the end the box is marked; the tap that follows is ignored
+  let LP = null, LPDONE = false, LPSKIP = 0;
+  const lpEnd = () => { if (!LP) return; clearTimeout(LP.t); clearTimeout(LP.t0); LP.el.classList.remove('lp'); LP = null };
+  document.addEventListener('pointerdown', e => {
+    lpEnd(); LPDONE = false; if (e.button) return;
+    const sl = e.target.closest && e.target.closest('.ak-slot[data-ak-slot]:not(.hdr)'); if (!sl) return;
+    const f = ctxOf(sl.dataset.akO, sl.dataset.akF); if (!f || f.type !== 'atis') return; const s = f.L[+sl.dataset.akSlot]; if (!s) return;
+    const d = LP = { el: sl, x: e.clientX, y: e.clientY, id: e.pointerId };
+    d.t0 = setTimeout(() => { if (LP === d) sl.classList.add('lp') }, 300);
+    d.t = setTimeout(() => { if (LP !== d) return; lpEnd(); LPDONE = true; hiToggle(f.o.ofpId, f.key, s.k) }, HOLD_MS) }, true);
+  document.addEventListener('pointermove', e => { if (LP && e.pointerId === LP.id && Math.hypot(e.clientX - LP.x, e.clientY - LP.y) > 12) lpEnd() }, true);
+  document.addEventListener('pointerup', () => { lpEnd(); if (LPDONE) { LPSKIP = Date.now(); LPDONE = false } }, true);
+  document.addEventListener('pointercancel', () => { lpEnd(); LPDONE = false }, true);
+  document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.atf .ak-slot')) e.preventDefault() }, true);
   document.addEventListener('click', e => {
+    if (Date.now() - LPSKIP < 800 && e.target.closest && e.target.closest('[data-ak-slot]')) { LPSKIP = 0; return }
     // tapping a named route in the field opens it for a change of the name
     const rt = e.target.closest('[data-ak-rt]'), sl = rt && rt.closest('[data-ak-slot]');
     if (sl) {
