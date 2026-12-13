@@ -114,6 +114,8 @@ Data se jen doplní, nic se nepřepíše ani nezdvojí. Převzaté záznamy ode�
      6 Přílet a přistání (ATIS ARR, příletová clearance, taxi, přistávací data, čas přistání, on-block, palivo po přistání, přiblížení, počet přistání).
    - **Shrnutí a uzavření**: 7 Shrnutí letu – časy odletu a příletu i palivo jdou opravit, block/flight, posádka, PF,
      olej, závady, chybějící položky OFP → *Potvrdit a zapsat do ATL* (podpis kapitána).
+   Záložky fází zůstávají při posouvání stránky nahoře pod horní lištou; od 0.7.47 se hlídá i změna její výšky
+   a horní okraj iPadu, takže je lišta nezakryje.
    Bod vynechaný directem má dál pole pro palivo (*abeam*) – palivo se často kontroluje i na úrovni bodu; ATO se u něj nezadává
    a mezi chybějícími položkami se nepočítá.
    **ETO** jako na papíře: pro všechny body z času odletu – ATD + plánovaný čas (ETE). Nepřepočítává se podle přeletěných
@@ -276,6 +278,10 @@ na vlastní klávesnici eTechLogu místo klávesnice iPadu. Ťuknutím na polí�
 - Ztlumené klávesy: u větru, dohlednosti, RVR, oblačnosti a jevů zůstávají všechny klávesy METARu jasné (CAVOK hned
   po větru); ztlumení zůstává u přiblížení a dráhy a u polí jen na číslice (TL, teplota/rosný bod, QNH).
 - Tah prstem po klávesnici neposouvá stránku pod ní (od 0.7.42); stránka se posouvá tahem nad klávesnicí.
+- Klávesa se zapíše při zvednutí prstu na téže klávese (od 0.7.47): počítá se i pevnější nebo delší stisk (do 1,5 s) a malý
+  pohyb prstu (turbulence); když prst sjede na jinou klávesu nebo se posune víc, nezapíše se nic. Stisknutá klávesa hned
+  ztmavne.
+- Vítr se v přepisu ATIS píše se stupni a uzly (od 0.7.47): `250° 08 kt`, `250° 08G18 kt`, `VRB 03 kt`, `250° 08 kt 220V280`.
 - **ILS** s variantou Z / Y / X a **CAT II**, RVR, vítr s nárazy (gusting) a variable between (240V320).
 - **Trend:** TEMPO / BECMG nahoře, pak stejně jako v ATIS – vítr 2 5 0 1 7 G 2 7 = 250/17G27, dohlednost, jevy, oblačnost
   (`TEMPO 250/17G27 4000 −SHRA BKN015CB`). NOSIG jedním ťuknutím.
@@ -364,7 +370,7 @@ k bodu, kde letadlo je teď. Řádek se řídí odhadem průletu – od posledn�
 to zůstává podle plánu). Na directu stojí řádek hned nad bodem, na který se letí (*LHBP → TOD (DCT)*), vynechané body
 jsou nad ním; instrukce se zapíše k poslednímu z nich, tedy hned nad řádek (od 0.7.45). Překreslení podle hodin
 nebrzdí pole klávesnice eTechLogu, které zůstalo vybrané po zavření klávesnice (×).
-Bod, na který se letí (první za řádkem TEĎ), má modrý pruh vlevo a modrý název; poslední zapsaná instrukce letu je
+Bod, na který se letí (první za řádkem TEĎ), má purpurový (magenta) pruh vlevo a purpurový název (od 0.7.47, jako aktivní úsek na navigačním displeji); poslední zapsaná instrukce letu je
 lehce zvýrazněná (od 0.7.43).
 **+ ATC instrukce** otevře klávesnici eTechLogu: CLB, DES, FL, HDG, LEFT / RIGHT, DCT, SPD, M., FREQ, QNH, SQ, HOLD,
 EXPECT, MAINT, CROSS, OWN NAV, písmena (ABC) a číslice. **Přidat ›** zapíše instrukci s časem UTC (`06:30 CLB FL360`)

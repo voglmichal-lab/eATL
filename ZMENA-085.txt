@@ -1,0 +1,16 @@
+eTechLog – změna Z-085
+Verze: 0.7.47 (navazuje na Z-084 / 0.7.46)
+
+V Supabase se nic nespouští. config.js se nemění.
+
+- Bod, na který se letí: purpurový (magenta) pruh vlevo a purpurový název – jako aktivní úsek na navigačním displeji.
+  Ve světlém i tmavém režimu.
+- Klávesnice: klávesa se zapíše při zvednutí prstu na téže klávese. Počítá se i pevnější nebo delší stisk (do 1,5 s)
+  a malý pohyb prstu (asi do 1,5 mm) – v turbulenci. Když prst sjede na jinou klávesu nebo se posune víc, nezapíše se
+  nic. Stisknutá klávesa hned ztmavne, je vidět, že stisk platí. Myš (kancelář) beze změny.
+- Záložky Před letem / Let / Shrnutí zůstávají při posouvání nahoře. Nově se hlídá změna výšky horní lišty
+  (např. „Offline · 7 čeká“ na dva řádky) a horní okraj iPadu – lišta je už nezakryje.
+- ATIS: vítr se stupni a uzly – 250° 08 kt, 250° 08G18 kt, VRB 03 kt, 250° 08 kt 220V280. Do OFP i PDF.
+  Ukládá se stejně jako dřív, změnil se jen zápis.
+
+Návrat na předchozí verzi: nahrát všechny soubory z eatl-Z-084-v0.7.46.zip.

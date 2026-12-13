@@ -1,5 +1,5 @@
 /* build stamp – must match version.js; the app warns about a partial upload */
-:root{--etl-build:"0.7.46"}
+:root{--etl-build:"0.7.47"}
 /* publish skeleton equivalents (the demo ran inside a host page that provided these) */
 :root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -10,7 +10,7 @@ html,body{overscroll-behavior-y:none}
 /* Layout: sticky band header + fleet strip of aircraft "status cards", tabbed workspace below; the log page renders as a ruled ATL sheet. Status uses cockpit-annunciator chips. */
 :root{
   --bg:#e8ecf0; --surface:#ffffff; --surface-2:#f3f5f8; --ink:#14212d; --muted:#586878; --line:#d1d9e0; --line-strong:#a3b2c0;
-  --accent:#1d4f8c; --accent-ink:#ffffff; --accent-soft:#dce6f2;
+  --accent:#1d4f8c; --accent-ink:#ffffff; --accent-soft:#dce6f2; --mag:#b5179e;
   --ok:#17784a; --ok-soft:#dbeee3; --caution:#9a5b06; --caution-soft:#f7e8cc; --warn:#b02a20; --warn-soft:#f6dcd8;
   --band:#13202c; --band-ink:#e9eff5; --band-muted:#9fb1c2;
   --shadow:0 1px 2px rgba(20,33,45,.06),0 6px 24px rgba(20,33,45,.08);
@@ -22,7 +22,7 @@ html,body{overscroll-behavior-y:none}
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#0d1319; --surface:#141c24; --surface-2:#19232d; --ink:#e4ebf2; --muted:#93a4b5; --line:#26333f; --line-strong:#3b4c5c;
-  --accent:#78aef0; --accent-ink:#0b1622; --accent-soft:#1c3048;
+  --accent:#78aef0; --accent-ink:#0b1622; --accent-soft:#1c3048; --mag:#ff5cf0;
   --ok:#4cc68a; --ok-soft:#123326; --caution:#f2b350; --caution-soft:#3a2a10; --warn:#f2786a; --warn-soft:#3d1814;
   --band:#0a0f14; --band-ink:#e4ebf2; --band-muted:#8a9bab;
   --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 28px rgba(0,0,0,.35);
@@ -31,7 +31,7 @@ html,body{overscroll-behavior-y:none}
   color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0d1319; --surface:#141c24; --surface-2:#19232d; --ink:#e4ebf2; --muted:#93a4b5; --line:#26333f; --line-strong:#3b4c5c;
-  --accent:#78aef0; --accent-ink:#0b1622; --accent-soft:#1c3048;
+  --accent:#78aef0; --accent-ink:#0b1622; --accent-soft:#1c3048; --mag:#ff5cf0;
   --ok:#4cc68a; --ok-soft:#123326; --caution:#f2b350; --caution-soft:#3a2a10; --warn:#f2786a; --warn-soft:#3d1814;
   --band:#0a0f14; --band-ink:#e4ebf2; --band-muted:#8a9bab;
   --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 28px rgba(0,0,0,.35);
@@ -327,9 +327,9 @@ table.ofplog .ofp-notebtn.editing{border-color:var(--accent);box-shadow:0 0 0 3p
 /* where the aircraft is now: instructions from ATC go to this leg */
 table.ofplog tr.nowrow td{padding:6px 8px;background:var(--accent-soft);border-top:2px solid var(--accent);border-bottom:2px solid var(--accent)}
 /* the point flown to now (first after TEĎ): accent bar on the left, tinted row, name in the accent colour */
-table.ofplog tr.nexttgt>td{background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
-table.ofplog tr.nexttgt>td:first-child{box-shadow:inset 4px 0 0 var(--accent)}
-table.ofplog tr.nexttgt>td:nth-child(2)>b{color:var(--accent);font-size:1.08em}
+table.ofplog tr.nexttgt>td{background:color-mix(in srgb,var(--mag) 7%,var(--surface))}
+table.ofplog tr.nexttgt>td:first-child{box-shadow:inset 5px 0 0 var(--mag)}
+table.ofplog tr.nexttgt>td:nth-child(2)>b{color:var(--mag);font-size:1.08em}
 /* the latest ATC instruction of the flight */
 table.ofplog .ofp-notebtn span.last{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent)}
 .nowin{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
@@ -381,7 +381,7 @@ table.defrect tr.open td:nth-child(3){background:var(--warn-soft)}
 .ostep .two{gap:16px}
 .atl-preview dd{margin-bottom:2px}
 /* OFP phases */
-.phase-tabs{position:sticky;top:var(--top-h,0px);z-index:5;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 0;background:var(--bg)}
+.phase-tabs{position:sticky;top:calc(var(--top-h,0px) + env(safe-area-inset-top,0px));z-index:5;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 0;background:var(--bg)}
 .phase-tabs .ph{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:600 1rem/1.1 var(--f-display);letter-spacing:.02em;padding:6px 8px;cursor:pointer}
 .phase-tabs .ph .ph-n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--line);font-size:.86rem}
 .phase-tabs .ph small{font:600 .72rem/1 var(--f-body);color:var(--ok);text-transform:uppercase;letter-spacing:.06em}
@@ -546,7 +546,8 @@ table.ftl-duties td,table.ftl-tab td{vertical-align:top}
 .ak-dig{grid-area:dig;display:grid;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr}
 .ak-act{grid-area:act;display:grid;gap:6px;grid-template-rows:1fr 1.5fr 1.5fr}
 .ak-key{min-height:54px;border:0;border-radius:9px;background:var(--key);color:var(--key-ink);font-family:var(--f-mono);font-size:1.45rem;font-weight:500;cursor:pointer;touch-action:manipulation;display:grid;place-content:center;justify-items:center;line-height:1.1;box-shadow:0 1px 0 rgba(0,0,0,.35);-webkit-user-select:none;user-select:none;padding:2px}
-.ak-key:active{background:var(--key-hi)}
+.ak-key:active,.ak-key.down{background:var(--key-hi)}
+.ak-key.down{transform:scale(.97)}
 .ak-key small{font-family:var(--f-body);font-size:.66rem;font-weight:500;color:var(--key-muted);letter-spacing:.01em;white-space:nowrap;overflow:hidden;max-width:100%}
 .ak-key.t{font-family:var(--f-display);font-weight:700;font-size:1.3rem;letter-spacing:.04em}
 .ak-key.sm{font-size:1rem;letter-spacing:.02em}
@@ -664,7 +665,7 @@ table.ftl-duties td,table.ftl-tab td{vertical-align:top}
 @media (max-width:560px){
   /* on a phone the bar scrolls away – it would take a third of the screen */
   .top{position:relative}
-  .phase-tabs{top:0}
+  .phase-tabs{top:env(safe-area-inset-top,0px)}
   .who{flex-wrap:wrap;gap:6px}
   .who>span{max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .who .btn{padding:4px 9px}

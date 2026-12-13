@@ -583,7 +583,9 @@ function render(soft){
   if(self.ETL_ATIS)ETL_ATIS.after();
   if(mode()==='crew')crewLive();
   // sticky OFP phase tabs sit right under the sticky header, not behind it
-  {const t=app.querySelector('.top');document.documentElement.style.setProperty('--top-h',(t?t.getBoundingClientRect().height:0)+'px')}
+  // the phase tabs stick right under the header: its height is followed also when it changes later (sync status, wrapping)
+  {const t=app.querySelector('.top'),set=()=>document.documentElement.style.setProperty('--top-h',(t&&t.isConnected?t.getBoundingClientRect().height:0)+'px');set();
+   if(self.ResizeObserver){if(render.ro)render.ro.disconnect();if(t){render.ro=new ResizeObserver(set);render.ro.observe(t)}}}
 }
 // after switching the OFP phase, bring the start of the new phase up under the tabs
 function ofpScrollToPhase(ph){

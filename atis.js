@@ -31,7 +31,7 @@ const DEF = {
     rwy: { l: 'RWY', ph: '24', dig: 1, h: 'Dráha, dvě číslice. L, C nebo R přidáte tlačítkem.' },
     cond: { l: 'STAV RWY', ph: 'WET', dig: 1, skip: 1, h: 'Jak zazní: číslice = RWYCC (5 5 5 = 5/5/5), pokrytí 25–100 %, mm a číslice = hloubka, povrch. Jednou pro celou dráhu, po třetinách jen když se liší.' },
     tl: { l: 'TL', ph: '70', dig: 1, h: 'Převodní hladina: 7 0 = FL70, 1 1 0 = FL110.' },
-    wind: { l: 'VÍTR', ph: '25008', dig: 1, h: 'Směr a rychlost bez lomítka: 2 5 0 0 8. Gusting G, variable VRB, variable between V a šest číslic (2 4 0 3 2 0).' },
+    wind: { l: 'VÍTR', ph: '250° 08 kt', dig: 1, h: 'Směr a rychlost bez lomítka: 2 5 0 0 8. Gusting G, variable VRB, variable between V a šest číslic (2 4 0 3 2 0).' },
     vis: { l: 'VIS', ph: 'CAVOK', dig: 1, h: 'CAVOK nebo 9999 jedním ťuknutím. Kilometry (1 0) i metry (4 0 0 0). Nízká dohlednost: RVR.' },
     rvr: { l: 'RVR', ph: '550', dig: 1, skip: 1, h: 'RVR v metrech, třetiny dráhy oddělte lomítkem: 5 5 0 / 6 0 0 / 5 0 0.' },
     wx: { l: 'JEVY', ph: '−RA', skip: 1, h: '− = slabý (light), + = silný (heavy). Pak popis a jev: − SH RA = −SHRA, light shower rain. Pak rovnou oblačnost.' },
@@ -106,9 +106,11 @@ function windParts(r) {
   return { dir: vrb ? 'VRB' : s.slice(0, 3), spd: vrb ? s : s.slice(3), g, v };
 }
 function fmtWind(r, live) {
-  if (!r) return ''; const p = windParts(r); let o = p.dir;
-  if (p.spd || p.g !== null || p.v !== null) o += '/' + (live ? p.spd : pad(p.spd || '0', 2)); else if (live && p.dir.length === 3) o += '/';
+  if (!r) return ''; const p = windParts(r); let o = p.dir + (/^\d{3}$/.test(p.dir) ? '°' : '');
+  const sp = p.spd || p.g !== null || p.v !== null;
+  if (sp) o += ' ' + (live ? p.spd : pad(p.spd || '0', 2)); else if (live && p.dir.length === 3) o += ' ';
   if (p.g !== null) o += 'G' + p.g;
+  if (sp && (!live || p.spd.length >= 2 || p.g !== null || p.v !== null)) o += ' kt';
   if (p.v !== null && (p.v || live)) o += ' ' + (p.v.length > 3 ? p.v.slice(0, 3) + 'V' + p.v.slice(3) : p.v + (p.v.length === 3 ? 'V' : ''));
   return live ? o : o.trim();
 }
@@ -1304,8 +1306,16 @@ const remList = s => String(s || '').split(',').map(x => x.trim().toUpperCase())
 function cfgResult() { const rem = document.getElementById('ak-rem'); if (rem) DRAFT.rem = remList(rem.value); return sanitize(DRAFT) }
 
 // ---------- events ----------
+let KDOWN = null, KSKIP = 0;
 function bind(api) {
   API = api;
+  document.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; const k = e.target.closest && e.target.closest('#akdock [data-ak]');
+    if (KDOWN) KDOWN.k.classList.remove('down'); KDOWN = null; if (!k || k.disabled) return; KDOWN = { k, x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId }; k.classList.add('down') }, true);
+  document.addEventListener('pointerup', e => { const d = KDOWN; KDOWN = null; if (!d || e.pointerId !== d.id) return; d.k.classList.remove('down');
+    const over = document.elementFromPoint(e.clientX, e.clientY), same = over && over.closest('[data-ak]') === d.k;
+    if (!same || !d.k.isConnected || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 18 || Date.now() - d.t > 1500) return;
+    KSKIP = Date.now(); press(d.k.dataset.ak) }, true);
+  document.addEventListener('pointercancel', () => { if (KDOWN) KDOWN.k.classList.remove('down'); KDOWN = null }, true);
   document.addEventListener('click', e => {
     // tapping a named route in the field opens it for a change of the name
     const rt = e.target.closest('[data-ak-rt]'), sl = rt && rt.closest('[data-ak-slot]');
@@ -1323,7 +1333,7 @@ function bind(api) {
       refreshField(ra.dataset.akO, ra.dataset.akF); if (ACT && !ACT.mode) renderDock(); return;
     }
     const b = e.target.closest('[data-ak],[data-ak-slot],[data-ak-rem],[data-ak-new],[data-ak-mv],[data-ak-preset]'); if (!b || b.disabled) return;
-    if (b.dataset.ak != null) { press(b.dataset.ak); return }
+    if (b.dataset.ak != null) { if (Date.now() - KSKIP < 800 && b.closest('#akdock')) return; press(b.dataset.ak); return }
     if (b.dataset.akSlot != null) { open(b.dataset.akO, b.dataset.akF, +b.dataset.akSlot); return }
     if (b.dataset.akRem != null) {
       // a quick note ending in FREQ (or with _) opens the keypad at the place for the value: FREQ → the frequency digits
