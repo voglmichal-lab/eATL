@@ -281,7 +281,8 @@ na vlastní klávesnici eTechLogu místo klávesnice iPadu. Ťuknutím na polí�
 - Klávesa se zapíše při zvednutí prstu na téže klávese (od 0.7.47): počítá se i pevnější nebo delší stisk (do 1,5 s) a malý
   pohyb prstu (turbulence); když prst sjede na jinou klávesu nebo se posune víc, nezapíše se nic. Stisknutá klávesa hned
   ztmavne.
-- Vítr se v přepisu ATIS píše se stupni a uzly (od 0.7.47): `250° 08 kt`, `250° 08G18 kt`, `VRB 03 kt`, `250° 08 kt 220V280`.
+- Vítr v poli ATIS a na klávesnici zůstává ve tvaru `250/08` (při psaní `250/8`). V přepsaném řádku do OFP se píše se stupni
+  a uzly (od 0.7.49 jen tam): `250° 08 kt`, `250° 08G18 kt`, `VRB 03 kt`, `250° 08 kt 220V280`.
   Řádek uložený starší verzí (`030/04`) se u otevřeného letu při zobrazení přepíše do nového tvaru (od 0.7.48).
 - **Zvýraznění pole ATIS** (od 0.7.48): dlouhé podržení pole (asi 1,2 s; podél spodní hrany se plní tenký proužek) ho
   světle žlutě zvýrazní – např. vítr, když je to to hlavní. Znovu podržet = zrušit. Platí pro to pole letu (ATIS DEP / ARR /

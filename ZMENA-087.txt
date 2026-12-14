@@ -1,0 +1,11 @@
+eTechLog – změna Z-087
+Verze: 0.7.49 (navazuje na Z-086 / 0.7.48)
+
+V Supabase se nic nespouští. config.js se nemění.
+
+- ATIS: vítr v poli VÍTR a na klávesnici je zase v původním tvaru – 250/8 při psaní, 250/08 po dopsání
+  (250/08G18, 250/08 220V280). Stupně a uzly zůstávají jen v přepsaném řádku pod polem, který jde do OFP a PDF:
+  250° 08 kt, 250° 08G18 kt, VRB 03 kt, 250° 08 kt 220V280.
+- Ukládá se stejně jako dřív; řádky zapsané v 0.7.47–0.7.48 se nemění.
+
+Návrat na předchozí verzi: nahrát všechny soubory z eatl-Z-086-v0.7.48.zip.

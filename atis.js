@@ -31,7 +31,7 @@ const DEF = {
     rwy: { l: 'RWY', ph: '24', dig: 1, h: 'Dráha, dvě číslice. L, C nebo R přidáte tlačítkem.' },
     cond: { l: 'STAV RWY', ph: 'WET', dig: 1, skip: 1, h: 'Jak zazní: číslice = RWYCC (5 5 5 = 5/5/5), pokrytí 25–100 %, mm a číslice = hloubka, povrch. Jednou pro celou dráhu, po třetinách jen když se liší.' },
     tl: { l: 'TL', ph: '70', dig: 1, h: 'Převodní hladina: 7 0 = FL70, 1 1 0 = FL110.' },
-    wind: { l: 'VÍTR', ph: '250° 08 kt', dig: 1, h: 'Směr a rychlost bez lomítka: 2 5 0 0 8. Gusting G, variable VRB, variable between V a šest číslic (2 4 0 3 2 0).' },
+    wind: { l: 'VÍTR', ph: '25008', dig: 1, h: 'Směr a rychlost bez lomítka: 2 5 0 0 8. Gusting G, variable VRB, variable between V a šest číslic (2 4 0 3 2 0).' },
     vis: { l: 'VIS', ph: 'CAVOK', dig: 1, h: 'CAVOK nebo 9999 jedním ťuknutím. Kilometry (1 0) i metry (4 0 0 0). Nízká dohlednost: RVR.' },
     rvr: { l: 'RVR', ph: '550', dig: 1, skip: 1, h: 'RVR v metrech, třetiny dráhy oddělte lomítkem: 5 5 0 / 6 0 0 / 5 0 0.' },
     wx: { l: 'JEVY', ph: '−RA', skip: 1, h: '− = slabý (light), + = silný (heavy). Pak popis a jev: − SH RA = −SHRA, light shower rain. Pak rovnou oblačnost.' },
@@ -105,14 +105,19 @@ function windParts(r) {
   const gi = s.indexOf('G'); if (gi >= 0) { g = s.slice(gi + 1); s = s.slice(0, gi) }
   return { dir: vrb ? 'VRB' : s.slice(0, 3), spd: vrb ? s : s.slice(3), g, v };
 }
+// boxes and keypad as typed in the cockpit: 250/08, 250/08G18, 220V280; the line to the OFP spells it out: 250° 08 kt
 function fmtWind(r, live) {
-  if (!r) return ''; const p = windParts(r); let o = p.dir + (/^\d{3}$/.test(p.dir) ? '°' : '');
-  const sp = p.spd || p.g !== null || p.v !== null;
-  if (sp) o += ' ' + (live ? p.spd : pad(p.spd || '0', 2)); else if (live && p.dir.length === 3) o += ' ';
+  if (!r) return ''; const p = windParts(r); let o = p.dir;
+  if (p.spd || p.g !== null || p.v !== null) o += '/' + (live ? p.spd : pad(p.spd || '0', 2)); else if (live && p.dir.length === 3) o += '/';
   if (p.g !== null) o += 'G' + p.g;
-  if (sp && (!live || p.spd.length >= 2 || p.g !== null || p.v !== null)) o += ' kt';
   if (p.v !== null && (p.v || live)) o += ' ' + (p.v.length > 3 ? p.v.slice(0, 3) + 'V' + p.v.slice(3) : p.v + (p.v.length === 3 ? 'V' : ''));
   return live ? o : o.trim();
+}
+function windOut(r) {
+  if (!r) return ''; const p = windParts(r); let o = p.dir + (/^\d{3}$/.test(p.dir) ? '°' : '');
+  if (p.spd || p.g !== null || p.v !== null) o += ' ' + pad(p.spd || '0', 2) + (p.g !== null ? 'G' + p.g : '') + ' kt';
+  if (p.v) o += ' ' + (p.v.length > 3 ? p.v.slice(0, 3) + 'V' + p.v.slice(3) : p.v);
+  return o.trim();
 }
 const cldH = (h, live) => live ? h : h.length >= 4 ? pad(Math.round(parseInt(h, 10) / 100), 3) : pad(h, 3);
 function fmtCld(a, live) { return (a || []).map(c => c.t === 'NSC' ? 'NSC' : c.t + (c.h ? cldH(c.h, live) : '') + (c.x || '')).join(' ') }
@@ -200,19 +205,19 @@ function viaSegs(a) {
   return seg;
 }
 function fmtVia(a) { return viaSegs(a).map(s => s.t).join(', ').trim() }
-function fmtSlot(k, v, live) {
+function fmtSlot(k, v, live, out) {
   switch (k) {
-    case 'wind': return fmtWind(v, live); case 'cld': return fmtCld(v, live); case 'vis': return fmtVis(v, live); case 'tdp': return fmtTdp(v, live);
+    case 'wind': return out ? windOut(v) : fmtWind(v, live); case 'cld': return fmtCld(v, live); case 'vis': return fmtVis(v, live); case 'tdp': return fmtTdp(v, live);
     case 'cond': return fmtCond(v); case 'route': return fmtRoute(v); case 'alt': return fmtAlt(v, live); case 'freq': return fmtFreq(v, live);
     case 'wx': return atomsStr(v); case 'trend': return fmtTrend(v, live); case 'via': return fmtVia(v); default: return v || '';
   }
 }
 function outSlot(k, v) {
-  const s = fmtSlot(k, v, false); if (!s) return '';
+  const s = fmtSlot(k, v, false, true); if (!s) return '';
   return k === 'info' ? 'INFO ' + s : k === 'time' ? s + 'Z' : k === 'rwy' ? 'RWY ' + s : k === 'tl' ? 'TL' + s : k === 'qnh' ? 'Q' + s : k === 'rvr' ? 'RVR ' + s : k === 'sq' ? 'SQ ' + s
     : k === 'hp' ? 'HP ' + s : k === 'via' ? 'VIA ' + s : k === 'stand' ? 'STAND ' + s : s;
 }
-function lineOf(type, v, note, cfg) { const a = slotsOf(type, cfg).map(s => s.k === 'rwy' ? outSlot('rwy', rwyText(v)) : type === 'atis' && PER.includes(s.k) ? perText(v, s.k, false) : outSlot(s.k, v[s.k])); if (note) a.push(note); return a.filter(Boolean).join(' · ') }
+function lineOf(type, v, note, cfg) { const a = slotsOf(type, cfg).map(s => s.k === 'rwy' ? outSlot('rwy', rwyText(v)) : type === 'atis' && PER.includes(s.k) ? perText(v, s.k, false, true) : outSlot(s.k, v[s.k])); if (note) a.push(note); return a.filter(Boolean).join(' · ') }
 
 // ---------- OFP context ----------
 // planned procedures: the nav log names the SID on the leg out of the departure (KOK7S) and the STAR on the leg into the
@@ -808,8 +813,8 @@ const rwyList = v => [v.rwy].concat(rwyX(v.rwy2).split('/')).filter(x => /^\d{2}
 const condHas = c => !!(c && (c.cc || (c.s || []).length || (c.p || []).length || (c.d || []).length));
 function perHas(v, k) { return rwyList(v).slice(1).some(r => { const x = ((v.per || {})[r] || {})[k]; return k === 'cond' ? condHas(x) : !!x }) }
 // one wind for the airport stays as it is; a runway condition says its runway as soon as more runways are in use
-function perText(v, k, live) {
-  const t = x => x == null ? '' : fmtSlot(k, x, live), main = t(v[k]), rws = rwyList(v);
+function perText(v, k, live, out) {
+  const t = x => x == null ? '' : fmtSlot(k, x, live, out), main = t(v[k]), rws = rwyList(v);
   if (rws.length < 2) return main;
   const ex = rws.slice(1).map(r => { const x = t(((v.per || {})[r] || {})[k]); return x ? r + ': ' + x : '' }).filter(Boolean);
   if (!ex.length && !(k === 'cond' && main)) return main;
