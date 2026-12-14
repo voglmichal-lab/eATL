@@ -860,6 +860,8 @@ function grpOf(code) {
 // RVR, cloud and weather every METAR key stays bright (CAVOK right after the wind)
 const REL = { atis: { app: ['apr', 'var'], rwy: ['side', 'rwyc'], tl: [], tdp: [], qnh: [] }, star: { app: ['apr', 'var'], rwy: ['side'] } };
 function paintGroups(d, rel) {
+  // STAV RWY is a way to the runway condition, never dimmed: a dimmed key that still works only confuses
+  if (rel) rel = rel.concat('rwyc');
   const keys = [...d.querySelectorAll('#ak-ctx .ak-key')], gs = [];
   for (const b of keys) { const g = b.dataset.g; if (!g) continue; if (!gs.includes(g)) gs.push(g); if (rel && !rel.includes(g)) b.classList.add('fade') }
   const lg = d.querySelector('#ak-legend'); if (!lg) return;

@@ -277,6 +277,7 @@ na vlastní klávesnici eTechLogu místo klávesnice iPadu. Ťuknutím na polí�
   sadu rychlých poznámek upravenou, přidá si je v nastavení klávesnice).
 - Ztlumené klávesy: u větru, dohlednosti, RVR, oblačnosti a jevů zůstávají všechny klávesy METARu jasné (CAVOK hned
   po větru); ztlumení zůstává u přiblížení a dráhy a u polí jen na číslice (TL, teplota/rosný bod, QNH).
+  Klávesa STAV RWY se neztlumí nikdy (od 0.7.50).
 - Tah prstem po klávesnici neposouvá stránku pod ní (od 0.7.42); stránka se posouvá tahem nad klávesnicí.
 - Klávesa se zapíše při zvednutí prstu na téže klávese (od 0.7.47): počítá se i pevnější nebo delší stisk (do 1,5 s) a malý
   pohyb prstu (turbulence); když prst sjede na jinou klávesu nebo se posune víc, nezapíše se nic. Stisknutá klávesa hned

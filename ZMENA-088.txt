@@ -1,0 +1,9 @@
+eTechLog – změna Z-088
+Verze: 0.7.50 (navazuje na Z-087 / 0.7.49)
+
+V Supabase se nic nespouští. config.js se nemění.
+
+- ATIS: klávesa STAV RWY už není ztlumená při zadávání APP, RWY, TL, T/DP ani QNH. Fungovala i dřív,
+  ale ztlumená vypadala nepoužitelně.
+
+Návrat na předchozí verzi: nahrát všechny soubory z eatl-Z-087-v0.7.49.zip.
