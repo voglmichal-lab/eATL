@@ -110,7 +110,7 @@ Data se jen doplní, nic se nepřepíše ani nezdvojí. Převzaté záznamy ode�
    nebo *Pokračovat*; Shrnutí se samo otevře až při dalším otevření OFP s on-blockem a palivem po přistání); kroky jsou očíslované, hotový krok má štítek „hotovo“:
    - **Před letem**: 1 Posádka a kontrola OFP · 2 Palivo a olej před odletem (natankováno, na odlet, minimum; olej
      doplněný před letem v litrech, motor L a P – vše jde upravit až do uzavření letu) · 3 Performance.
-   - **Let**: 4 Před odletem (ATIS, clearance, taxi, výškoměry) · 5 Odlet a trať (navigační log s řádkem TEĎ pro ATC instrukce, divert) ·
+   - **Let** (s boční lištou pro zápis za letu): 4 Před odletem (ATIS, clearance, taxi, výškoměry) · 5 Odlet a trať (navigační log s řádkem TEĎ pro ATC instrukce, divert) ·
      6 Přílet a přistání (ATIS ARR, příletová clearance, taxi, přistávací data, čas přistání, on-block, palivo po přistání, přiblížení, počet přistání).
    - **Shrnutí a uzavření**: 7 Shrnutí letu – časy odletu a příletu i palivo jdou opravit, block/flight, posádka, PF,
      olej, závady, chybějící položky OFP → *Potvrdit a zapsat do ATL* (podpis kapitána).
@@ -369,6 +369,21 @@ na vlastní klávesnici eTechLogu místo klávesnice iPadu. Ťuknutím na polí�
 - **× na klávesnici eTechLogu** (ATIS, clearance, taxi, ATC instrukce) ji zavře. Co je napsané, zůstane; jen ATC
   instrukce, která ještě nebyla přidaná tlačítkem *Přidat ›*, se zahodí. *Hotovo* ji naopak zapíše.
 - Synchronizace běží každou minutu na pozadí; stránku překreslí jen tehdy, když se na ní opravdu něco změnilo.
+
+## Boční lišta za letu (od 0.7.51)
+Ve fázi **Let** je vpravo (nebo vlevo – *Můj účet → Boční lišta za letu*, platí pro každého pilota zvlášť) lišta, která
+zůstává na místě i při posouvání stránky. Na užším displeji (iPad na výšku, telefon) je dole jako pruh.
+Je to jen zkratka: všechna pole na stránce zůstávají a fungují jako dřív, zapsat jde všechno i bez lišty.
+- **Čas UTC** a **další bod** (purpurově, s ETO) – první bod bez ATO za posledním zapsaným; odlet se bere jako výchozí.
+- **ATC** – stejné jako dřívější tlačítko v řádku TEĎ: zapíše instrukci s časem k bodu řádku TEĎ (při divertu do
+  tabulky divertu). Pod tlačítkem je napsané, ke kterému bodu (*k LATRO*). Řádek TEĎ v hlavním logu se s lištou
+  nezobrazuje (polohu ukazuje purpurový řádek), v tabulce divertu zůstává ukazatel ▶ TEĎ bez tlačítka.
+- **✓ Nad TUPAR teď** – ATO dalšího bodu = čas teď, hned se otevře palivo toho bodu (může zůstat prázdné).
+- **Palivo** – palivo u bodu před dalším bodem: přeletěného, nebo vynechaného directem (*abeam*).
+- **Poznámka** – volný text s časem ke stejnému bodu jako ATC; klávesnice začne písmeny, delší text přes *Text z iPadu*.
+- **Přejít** – ATIS DEP, clearance, taxi, trať, ATIS ARR (DIV), příletová clearance, taxi ARR, přistání; ✓ = vyplněno.
+  Nevyplněné pole ATIS / clearance / taxi rovnou otevře klávesnici, vyplněné jen ukáže.
+- **Poslední zápis** a **Zpět** – dvě minuty po zápisu (ATO, ATC, poznámka) ho jde vrátit, i direct, který instrukce zapnula.
 
 ## ATC instrukce za letu
 V navigačním logu je řádek **▶ TEĎ** za bodem, který letadlo přeletělo naposledy (podle ATO, chybí-li, podle ETO).

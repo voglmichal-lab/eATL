@@ -1,0 +1,23 @@
+eTechLog – změna Z-089
+Verze: 0.7.51 (navazuje na Z-088 / 0.7.50)
+
+V Supabase se nic nespouští. config.js se nemění.
+
+Boční lišta za letu (fáze Let v OFP)
+- Vpravo, nebo vlevo: Můj účet → Boční lišta za letu (každý pilot si nastaví sám, výchozí vpravo).
+  Při posouvání stránky zůstává na místě pod záložkami. Na iPadu na výšku a na telefonu je dole jako pruh.
+- Je to jen zkratka. Všechna pole na stránce zůstávají a fungují jako dřív – zapsat jde všechno i bez lišty.
+- Čas UTC a další bod (purpurově, s ETO).
+- ATC: totéž jako dřívější modré tlačítko v řádku TEĎ – instrukce s časem k bodu, kde letadlo je (při divertu do
+  tabulky divertu). Pod tlačítkem je napsané, ke kterému bodu se zapíše.
+  Řádek TEĎ v hlavním logu se už nezobrazuje, polohu ukazuje purpurový řádek. V divertu zůstává ukazatel ▶ TEĎ.
+- ✓ Nad <bod> teď: ATO dalšího bodu = čas teď, hned se otevře palivo toho bodu (může zůstat prázdné).
+- Palivo: palivo u bodu před dalším bodem – přeletěného, nebo vynechaného directem (abeam).
+- Poznámka: volný text s časem ke stejnému bodu jako ATC. Klávesnice začne písmeny, delší text přes Text z iPadu.
+- Přejít: ATIS DEP, clearance, taxi, trať, ATIS ARR (při divertu i DIV), příletová clearance, taxi ARR, přistání.
+  ✓ = vyplněno. Nevyplněné pole rovnou otevře klávesnici.
+- Poslední zápis a Zpět: dvě minuty po zápisu (ATO, ATC instrukce, poznámka) jde zápis jedním ťuknutím vrátit.
+  Vrátí i direct, který instrukce DCT zapnula.
+- Našeptávání a ztlumení kláves na klávesnici zůstávají beze změny.
+
+Návrat na předchozí verzi: nahrát všechny soubory z eatl-Z-088-v0.7.50.zip.

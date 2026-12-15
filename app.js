@@ -584,8 +584,10 @@ function render(soft){
   if(mode()==='crew')crewLive();
   // sticky OFP phase tabs sit right under the sticky header, not behind it
   // the phase tabs stick right under the header: its height is followed also when it changes later (sync status, wrapping)
-  {const t=app.querySelector('.top'),set=()=>document.documentElement.style.setProperty('--top-h',(t&&t.isConnected?t.getBoundingClientRect().height:0)+'px');set();
-   if(self.ResizeObserver){if(render.ro)render.ro.disconnect();if(t){render.ro=new ResizeObserver(set);render.ro.observe(t)}}}
+  // the side rail of the flight phase sticks under both (--tabs-h)
+  {const t=app.querySelector('.top'),pt=app.querySelector('.phase-tabs'),de=document.documentElement,h=e=>e&&e.isConnected?e.getBoundingClientRect().height:0,set=()=>{de.style.setProperty('--top-h',h(t)+'px');de.style.setProperty('--tabs-h',h(pt)+'px')};set();
+   if(self.ResizeObserver){if(render.ro)render.ro.disconnect();if(t||pt){render.ro=new ResizeObserver(set);if(t)render.ro.observe(t);if(pt)render.ro.observe(pt)}}}
+  railSync();
 }
 // after switching the OFP phase, bring the start of the new phase up under the tabs
 function ofpScrollToPhase(ph){
@@ -1491,6 +1493,73 @@ function noteBtn(o,key,wpt,LK){const t=ofpVal(o,key);const L=t?atcLast(o):null;
   return `<button type="button"${self.ETL_ATIS&&ETL_ATIS.nbId?` id="${ETL_ATIS.nbId(o.ofpId,key)}"`:''} class="ofp-notebtn${t?'':' empty'}" data-act="ofp-note" data-id="${esc(o.ofpId)}|${esc(key)}|${esc(wpt)}" aria-label="Poznámka ${esc(wpt)}" ${LK?'disabled':''}>${t?noteParts(t).map((x,i)=>{const m=/^(\d{2}:\d{2}) (.+)$/.exec(x);return `<span${L&&L.k===key&&L.i===i?' class="last"':''}>${m?`<i>${m[1]}</i>${esc(m[2])}`:esc(x)}</span>`}).join(''):'+ pozn.'}</button>`}
 // ATC instructions in flight: the row "TEĎ" sits after the point flown last (by ATO, or by ETO when ATO is missing);
 // what is written there goes to that point's note with the UTC time
+/* --- side rail of the flight phase: one place for what is written in flight – ATC, over a point now, fuel, a note.
+   Only a shortcut: every field stays on the page and works as before. Its targets come from the page itself – the TEĎ
+   row (main log or divert) and the ATO fields – so it writes exactly where the table would. Right or left by the pilot's
+   own account setting (user.prefs.rail); on a narrow screen it is a bar at the bottom. --- */
+const RAIL={undo:null};
+function railSide(){const u=me();return u&&u.prefs&&u.prefs.rail==='left'?'L':'R'}
+function railWrap(o,html,LK){if(LK)return html;const oid=esc(o.ofpId);
+  return `<div class="rail-wrap rail-${railSide()}"><div class="rail-main">${html}</div><aside class="orail" data-rail="${oid}" aria-label="Zápis za letu">
+    <div class="r-clk mono">${nowHM()}<small>Z</small></div>
+    <div class="r-nx"><span class="label">Další bod</span><b class="mono">–</b><span class="mono muted r-eto"></span></div>
+    <button type="button" class="btn primary r-b r-atc" data-act="rail-atc" data-id="${oid}">ATC<small></small></button>
+    <button type="button" class="btn r-b r-ato" data-act="rail-ato" data-id="${oid}" hidden><span>✓ <span class="r-w">Nad </span><b class="mono"></b><span class="r-w"> teď</span></span></button>
+    <button type="button" class="btn r-b r-fuel" data-act="rail-fuel" data-id="${oid}" hidden>Palivo<small></small></button>
+    <button type="button" class="btn r-b r-note" data-act="rail-note" data-id="${oid}">Poznámka<small></small></button>
+    <div class="r-go"><span class="label">Přejít</span><div class="r-gl"></div></div>
+    <div class="r-last"></div>
+  </aside></div>`}
+const railBox=o=>{const c=document.querySelector(`[data-ofp="${CSS.escape(o.ofpId)}"]`);return c&&c.querySelector(ofpVal(o,'dv')?'.divert':'#ofps-route')};
+// where ATC and a note go: the point of the TEĎ row; without it (landed, no TEĎ yet) the last point flown, after landing the last one
+function railAt(o){const c=document.querySelector(`[data-ofp="${CSS.escape(o.ofpId)}"]`);if(!c)return null;
+  const b=c.querySelector('.nowrow [data-act="ofp-atc"]');
+  if(b){let [,key,wp,...lb]=b.dataset.id.split('|');let lbl=lb.join('|');const m=/^w(\d+)_note$/.exec(key);
+    if(m){const i=ofpNowIdx(o);if(i>=0&&+m[1]!==i){key='w'+i+'_note';wp=o.wpts[i].wpt;lbl=ofpNowLbl(o,i)}}return {key,wp,lbl}}
+  const box=railBox(o);const nb=box?[...box.querySelectorAll('.ofp-notebtn[data-act="ofp-note"]')]:[];if(!nb.length)return null;
+  const landed=ofpLanded(o);let pick=nb[landed?nb.length-1:0];
+  if(!landed)nb.forEach(e=>{const tr=e.closest('tr'),a=tr&&tr.querySelector('input[data-of$="_ato"]');if(a&&a.value.trim())pick=e});
+  const [,key,...w]=pick.dataset.id.split('|');const wp=w.join('|');return {key,wp,lbl:wp}}
+// the next point to fly (first empty ATO after the last one written) and the point for fuel (the one before it – flown or abeam)
+function railNext(o){const box=railBox(o);if(!box)return {};const ins=[...box.querySelectorAll('tr input[data-of$="_ato"]')];
+  // the departure counts as flown (as for the TEĎ row): the first point offered is the one after it
+  let lf=-1;ins.forEach((e,i)=>{if(e.value.trim())lf=i});if(lf<0&&!ofpVal(o,'dv')&&ins.length&&ins[0].dataset.of==='w0_ato')lf=0;let ni=-1;for(let i=lf+1;i<ins.length;i++)if(!ins[i].disabled){ni=i;break}
+  const info=i=>{const e=ins[i],tr=e.closest('tr'),b=tr.querySelector('b.mono'),w=tr.querySelector('input[data-of$="_wpt"]'),f=tr.querySelector('input[data-of$="_fuel"]');
+    return {el:e,of:e.dataset.of,wpt:(b&&b.textContent.trim())||(w&&w.value.trim())||'bod',eto:e.dataset.eto||'',fuel:f&&!f.disabled?f.dataset.of:null,abeam:e.disabled}};
+  const next=ni>=0?info(ni):null,fi=ni>=0?ni-1:lf,fuel=fi>=0?info(fi):null;return {next,fuel:fuel&&fuel.fuel?fuel:null}}
+const railGoList=o=>[['atisDep','ATIS DEP'],['clr','Clearance'],['taxiDep','Taxi DEP'],['route','Trať'],['atisArr','ATIS ARR'],...(ofpVal(o,'dv')?[['atisDiv','ATIS DIV']]:[]),['clrArr','Clr ARR'],['taxiArr','Taxi ARR'],['land','Přistání']];
+function railDone(o,k){if(k==='route')return ofpLanded(o);if(k==='land')return !!(o.leg&&o.leg.state==='closed')||!!(ofpVal(o,'x_on')&&ofpVal(o,'x_in'));return !!ofpVal(o,k)}
+function railWp(o,key){const m=/^w(\d+)_note$/.exec(key);if(m)return (o.wpts[+m[1]]||{}).wpt||'';const e=self.ETL_ATIS&&ETL_ATIS.nbId?document.getElementById(ETL_ATIS.nbId(o.ofpId,key)):null;return e?e.dataset.id.split('|').slice(2).join('|'):''}
+const railUndoOn=o=>RAIL.undo&&RAIL.undo.oid===o.ofpId&&Date.now()-RAIL.undo.t<120000?RAIL.undo:null;
+function railSync(){const r=document.querySelector('.orail');if(!r||!r.isConnected)return;const o=ofpOf(r.dataset.rail);if(!o||o.closed||o.void)return;
+  const q=x=>r.querySelector(x);q('.r-clk').innerHTML=nowHM()+'<small>Z</small>';
+  const at=railAt(o),{next,fuel}=railNext(o),landed=ofpLanded(o);
+  q('.r-nx b').textContent=next&&!landed?next.wpt:landed?'přistáno':'–';q('.r-eto').textContent=next&&!landed&&next.eto?'ETO '+next.eto:'';
+  const to=at?'k '+at.wp:'do poznámek';q('.r-atc small').textContent=to;q('.r-note small').textContent=to;
+  const ab=q('.r-ato');ab.hidden=!next||landed;if(next)ab.querySelector('b').textContent=next.wpt;
+  q('.r-fuel').hidden=!fuel;q('.r-fuel small').textContent=fuel?fuel.wpt+(fuel.abeam?' abeam':''):'';
+  q('.r-gl').innerHTML=railGoList(o).map(([k,t])=>{const d=railDone(o,k);return `<button type="button" class="r-g${d?' ok':''}" data-act="rail-go" data-id="${esc(o.ofpId)}|${k}">${d?'✓ ':''}${t}</button>`}).join('');
+  const u=railUndoOn(o);let last='';
+  if(u)last=`<span class="muted">Zapsáno</span><span>${esc(u.label)}</span><button type="button" class="linkbtn" data-act="rail-undo" data-id="${esc(o.ofpId)}">Zpět</button>`;
+  else{const L=atcLast(o);if(L){const x=noteParts(ofpVal(o,L.k))[L.i]||'',w=railWp(o,L.k);last=`<span class="muted">Poslední</span><span>${esc(x)}${w?' · '+esc(w):''}</span>`}}
+  q('.r-last').innerHTML=last}
+// ✓ over the point now: its ATO = the time now, then its fuel on the keypad (can stay empty)
+function railAto(oid){const o=ofpOf(oid);if(!o||o.closed||o.void)return;const {next}=railNext(o);if(!next)return;
+  const el=next.el,prev=el.value,v=nowHM();el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));t4Commit(el);
+  RAIL.undo={oid,t:Date.now(),set:[[next.of,prev]],label:'ATO '+next.wpt+' '+v};render();
+  if(next.fuel)railFocus(oid,next.fuel)}
+function railFocus(oid,of){const f=document.querySelector(`[data-ofp="${CSS.escape(oid)}"] input[data-of="${CSS.escape(of)}"]`);if(!f)return;
+  f.scrollIntoView({block:'center'});f.focus();if(self.ETL_ATIS&&ETL_ATIS.openNum&&f.matches('input.npad'))ETL_ATIS.openNum(f)}
+function railFuel(oid){const o=ofpOf(oid);if(!o)return;const {fuel}=railNext(o);if(fuel)railFocus(oid,fuel.fuel)}
+function railGo(id){const i=id.lastIndexOf('|'),oid=id.slice(0,i),k=id.slice(i+1);const o=ofpOf(oid);if(!o)return;const c=document.querySelector(`[data-ofp="${CSS.escape(oid)}"]`);if(!c)return;
+  if(self.ETL_ATIS&&ETL_ATIS.FIELDS&&ETL_ATIS.FIELDS[k]){const e=document.getElementById(ETL_ATIS.domId(o,k));if(!e)return;
+    if(!railDone(o,k))ETL_ATIS.openField(oid,k);else e.scrollIntoView({block:'center'});return}
+  const e=k==='route'?(c.querySelector('#ofps-route tr.nexttgt')||c.querySelector('#ofps-route')):k==='land'?c.querySelector('#ofps-land'):null;if(e)e.scrollIntoView({block:k==='route'?'center':'start'})}
+function railUndo(oid){const u=RAIL.undo;if(!u||u.oid!==oid)return;u.set.forEach(([k,v])=>ofpSet(oid,k,v));RAIL.undo=null;render();toast('Vráceno: '+u.label)}
+function railAtc(oid,note){const o=ofpOf(oid);if(!o||o.closed||o.void)return;const t=railAt(o);
+  if(!t){const n=document.querySelector(`[data-ofp="${CSS.escape(oid)}"] [data-of="notes"]`);if(n){n.scrollIntoView({block:'center'});n.focus()}return}
+  const cur=document.querySelector(`[data-ofp="${CSS.escape(oid)}"] .nowrow [data-act="ofp-atc"]`);if(cur&&cur.dataset.id.split('|')[1]!==t.key&&/^w\d+_note$/.test(t.key))render();
+  if(self.ETL_ATIS&&ETL_ATIS.openAtc)ETL_ATIS.openAtc(oid,t.key,t.lbl,atcPts(o,t.key),t.wp,note);else openNoteEditor(oid,t.key,t.wp)}
 function nowRow(o,key,wpt,label,cols){return `<tr class="nowrow"><td colspan="${cols}"><div class="nowin"><span class="nowtag">▶ TEĎ</span><span class="mono">${esc(label)}</span><button type="button" class="btn sm primary" data-act="ofp-atc" data-id="${esc(o.ofpId)}|${esc(key)}|${esc(wpt)}|${esc(label)}">+ ATC instrukce</button><span class="muted">zapíše se k ${esc(wpt)} s časem UTC</span></div></td></tr>`}
 // ATO typed as minutes only, like on paper ("40"): the hour comes from the ETO of that point – the time with those
 // minutes nearest to it (ETO 11:01, typed 59 → 10:59; ETO 12:58, typed 01 → 13:01). Without an ETO: the first such
@@ -1512,9 +1581,12 @@ function atcPts(o,key){if(!o)return [];let m=/^w(\d+)_note$/.exec(key);const ok=
   m=/^(a|b\d+_)(\d+)_note$/.exec(key);if(m){const r=divRoute(o);return r?r.wpts.map((p,j)=>j>+m[2]&&ok(p)?p.wpt:null).filter(Boolean).slice(0,12):[]}
   return []}
 // "DCT BISBA" written on the keypad shortens the route like the DCT button, when BISBA is a point ahead
-function atcDone(oid,key,t){const m=/(?:^| )DCT ([A-Z0-9]{2,7})(?= |$)/.exec(t);const k=/^w(\d+)_note$/.exec(key);if(!m||!k)return;
+function atcDone(oid,key,t){const o=ofpOf(oid);if(o){const ps=noteParts(ofpVal(o,key));RAIL.undo={oid,t:Date.now(),set:[[key,ps.slice(0,-1).join(NOTE_SEP)]],label:(ps[ps.length-1]||t)+(railWp(o,key)?' · '+railWp(o,key):'')}}
+  atcDct(oid,key,t);railSync()}
+function atcDct(oid,key,t){const m=/(?:^| )DCT ([A-Z0-9]{2,7})(?= |$)/.exec(t);const k=/^w(\d+)_note$/.exec(key);if(!m||!k)return;
   const o=ofpOf(oid);if(!o||o.closed||o.void||ofpVal(o,'dv'))return;const {W,skip,lastPassed}=ofpCalc(o);
-  const at=+k[1];const j=W.findIndex((p,i)=>i>Math.max(lastPassed,at)&&!p.rvsm&&!skip.has(i)&&p.wpt===m[1]);if(j<0||ofpVal(o,'w'+j+'_dct'))return;ofpDct(oid,j,at)}
+  const at=+k[1];const j=W.findIndex((p,i)=>i>Math.max(lastPassed,at)&&!p.rvsm&&!skip.has(i)&&p.wpt===m[1]);if(j<0||ofpVal(o,'w'+j+'_dct'))return;
+  if(RAIL.undo&&RAIL.undo.oid===oid)RAIL.undo.set.push(['w'+j+'_dct',''],['w'+j+'_dctFrom','']);ofpDct(oid,j,at)}
 // direct from the last point with an ATO – or from the leg the instruction was written at, when that is further on
 function ofpDct(oid,i,at){const o=ofpOf(oid);if(!o)return;let from=0;const sk=ofpCalc(o).skip;o.wpts.forEach((p,k)=>{if(k<i&&!p.rvsm&&!sk.has(k)&&parseHM(ofpVal(o,'w'+k+'_ato'))!=null)from=k});if(at!=null&&at<i&&at>from&&!o.wpts[at].rvsm)from=at;ofpSet(oid,'w'+i+'_dct','1');ofpSet(oid,'w'+i+'_dctFrom',String(from));toast(`Direct to ${o.wpts[i].wpt} z ${o.wpts[from].wpt}`)}
 // 133355 → 133,355 · 13335 → 133,35 · also accepts 133.355 / 133,355
@@ -1851,7 +1923,7 @@ function viewOfp(o,u){
     <div class="emr"><p class="label">Emergency return</p><div class="fgrid">${ofpIn(o,'emr_vref','EMR VREF',{num:true})}${ofpIn(o,'emr_vapp','EMR VAPP',{num:true})}</div></div>
   </section>
   ${!o.closed&&!o.void?`<div class="chips" style="justify-content:flex-end"><button type="button" class="btn primary" data-act="ofp-ph" data-id="${esc(o.ofpId)}|flight">Pokračovat: Let ›</button></div>`:''}`)}
-  ${sec('flight',`${!l&&mode()==='crew'&&!o.closed&&!o.void?`<div class="warnline caution">Let ještě není zahájený – palivo a security search jsou v části <button type="button" class="linkbtn" style="display:inline;min-height:0;padding:0" data-act="ofp-goto" data-id="pre|fuel">Před letem</button>.</div>`:''}
+  ${sec('flight',railWrap(o,`${!l&&mode()==='crew'&&!o.closed&&!o.void?`<div class="warnline caution">Let ještě není zahájený – palivo a security search jsou v části <button type="button" class="linkbtn" style="display:inline;min-height:0;padding:0" data-act="ofp-goto" data-id="pre|fuel">Před letem</button>.</div>`:''}
   <section class="panel ostep ${done.dep?'done':''}" id="ofps-dep">${stepH('dep','Před odletem','ATIS, clearance, taxi a kontrola výškoměrů.',`<button type="button" class="btn sm" data-act="deice" data-id="${esc(o.ofpId)}">DEICE</button>`)}
     <div><p class="label">Kontrola výškoměrů on ground (ft)</p><div class="fgrid">${ofpIn(o,'rg_lh','LH',{num:true})}${ofpIn(o,'rg_sb','SBY',{num:true})}${ofpIn(o,'rg_rh','RH',{num:true})}</div></div>
     ${self.ETL_ATIS?`<div class="atf-pair">${ETL_ATIS.field(o,'atisDep',LK)}${ETL_ATIS.field(o,'clr',LK)}${ETL_ATIS.field(o,'taxiDep',LK)}</div>`:`<div class="fgrid wide">${ofpIn(o,'atisDep','ATIS DEP',{area:true})}${ofpIn(o,'clr','ATC clearance',{area:true})}</div>`}
@@ -1868,9 +1940,9 @@ function viewOfp(o,u){
   <section class="panel ostep ${done.arr?'done':''}" id="ofps-arr">${stepH('arr','Přílet a přistání'+(ofpVal(o,'dv')?' – DIVERT '+esc(divTo(o)):''))}
     ${self.ETL_ATIS?`<div class="atf-pair">${ETL_ATIS.field(o,'atisArr',LK)}${ofpVal(o,'dv')?ETL_ATIS.field(o,'atisDiv',LK):''}${ETL_ATIS.field(o,'clrArr',LK)}${ETL_ATIS.field(o,'taxiArr',LK)}</div>`:`<div class="fgrid wide">${ofpIn(o,'atisArr','ATIS ARR',{area:true})}</div>`}
     <div><p class="label">Přistávací data</p><div class="fgrid">${ofpIn(o,'ld_w','LD weight',{num:true})}${ofpIn(o,'ld_dist','LD dist',{num:true})}${ofpIn(o,'vref','VREF',{num:true})}${ofpIn(o,'vapp','VAPP',{num:true})}${ofpIn(o,'vfs','VFS',{num:true})}${ofpIn(o,'magrad','MA grad')}${ofpIn(o,'ld167','LD × 1,67',{num:true})}</div></div>
-    <div><p class="label">Přistání</p>${ofpLandingStep(o)}</div>
+    <div id="ofps-land"><p class="label">Přistání</p>${ofpLandingStep(o)}</div>
   </section>
-  ${!o.closed&&!o.void?`<div class="chips" style="justify-content:flex-end"><button type="button" class="btn primary" data-act="ofp-ph" data-id="${esc(o.ofpId)}|close">Pokračovat: Shrnutí letu ›</button></div>`:''}`)}
+  ${!o.closed&&!o.void?`<div class="chips" style="justify-content:flex-end"><button type="button" class="btn primary" data-act="ofp-ph" data-id="${esc(o.ofpId)}|close">Pokračovat: Shrnutí letu ›</button></div>`:''}`,LK))}
   ${sec('close',`<section class="panel ostep ${done.close?'done':''}" id="ofps-close">${stepH('close','Shrnutí letu','Zkontrolujte a případně opravte časy a palivo, doplňte závady – pak kapitán podepíše záznam do ATL.')}
     ${ofpClosePanel(o,u,atl)}
   </section>`)}
@@ -3821,6 +3893,7 @@ function openAccount(){
   const ul=(u.prefs&&u.prefs.lang)==='en'?'en':'cs';
   openSheet('Můj účet',`<p class="muted">${esc(u.name)} · ${u.roles.map(r=>ROLE[r]).join(', ')}</p>
     <section class="acct-sec"><h3>Jazyk aplikace / Language</h3><div class="fgrid"><label class="fld"><span>Jazyk</span><select id="ac-lang" data-notr><option value="cs" ${ul==='cs'?'selected':''}>Čeština</option><option value="en" ${ul==='en'?'selected':''}>English</option></select></label></div></section>
+    <section class="acct-sec"><h3>Boční lišta za letu</h3><div class="fgrid"><label class="fld"><span>Strana lišty v OFP</span><select id="ac-rail"><option value="right" ${railSide()==='R'?'selected':''}>Vpravo</option><option value="left" ${railSide()==='L'?'selected':''}>Vlevo</option></select></label></div><p class="muted">Lišta s časem, ATC, „Nad bodem teď“, palivem a poznámkou ve fázi Let. Na užším displeji je dole.</p></section>
     ${self.ETL_ATIS?`<section class="acct-sec"><h3>Zápis ATIS a clearance</h3><p class="muted">Pořadí a výběr polí na klávesnici eTechLogu. Volitelná pole („přes tlačítko“) se v řádku objeví, až je použijete. Platí jen pro vás, na každém iPadu.</p>${ETL_ATIS.cfgEditor()}</section>`:''}
     ${self.ETL_ATIS?`<section class="acct-sec"><h3>Taxi – pojmenované trasy</h3>${F.check('ac-rtpred','Nabízet trasy nad klávesnicí (predikce)',!((u.prefs||{}).rtPred===false))}<p class="muted">Vypínač platí jen pro vás. Seznam tras je společný pro celou firmu.</p>${rtBox(u)}</section>`:''}
     <section class="acct-sec"><h3>Změna PINu</h3><p class="muted">Vyplňte jen když PIN měníte.</p><div class="fgrid">
@@ -3838,6 +3911,7 @@ function openAccount(){
     const prefs={};
     if(self.ETL_ATIS){const c=ETL_ATIS.cfgResult();if(JSON.stringify(c)!==JSON.stringify((u.prefs||{}).atis||null))prefs.atis=c}
     {const l=v('ac-lang');if((l==='cs'||l==='en')&&l!==((u.prefs||{}).lang==='en'?'en':'cs'))prefs.lang=l}
+    {const r=v('ac-rail');if((r==='left'||r==='right')&&r!==((u.prefs||{}).rail==='left'?'left':'right'))prefs.rail=r}
     if(document.getElementById('ac-rtpred')){const on=chk('ac-rtpred');if(on!==((u.prefs||{}).rtPred!==false))prefs.rtPred=on}
     if(Object.keys(prefs).length)items.unshift(['user.prefs',{userId:uid,prefs}]);
     closeSheet();if(!items.length){toast('Beze změny');return}
@@ -3975,6 +4049,12 @@ document.addEventListener('click',e=>{
     case 'ftl-export':exportFtl();break;
     case 'ofp-all':UI.ofpAll=true;render();break;
     case 'ofp-note':{const [oid,key,...w]=id.split('|');const wp=w.join('|');if(self.ETL_ATIS&&ETL_ATIS.openAtc){ETL_ATIS.openAtc(oid,key,wp,atcPts(ofpOf(oid),key),wp);break}openNoteEditor(oid,key,wp);break}
+    case 'rail-atc':railAtc(id,false);break;
+    case 'rail-note':railAtc(id,true);break;
+    case 'rail-ato':railAto(id);break;
+    case 'rail-fuel':railFuel(id);break;
+    case 'rail-go':railGo(id);break;
+    case 'rail-undo':railUndo(id);break;
     case 'ofp-atc':{let [oid,key,wp,...lb]=id.split('|');let lbl=lb.join('|');const o=ofpOf(oid);
       if(o&&/^w\d+_note$/.test(key)){const i=ofpNowIdx(o);if(i>=0&&'w'+i+'_note'!==key){key='w'+i+'_note';wp=o.wpts[i].wpt;lbl=ofpNowLbl(o,i);render()}}
       if(self.ETL_ATIS&&ETL_ATIS.openAtc)ETL_ATIS.openAtc(oid,key,lbl,atcPts(o,key),wp);else openNoteEditor(oid,key,wp);break}
@@ -4145,7 +4225,7 @@ document.addEventListener('focusout',e=>{
   const t=e.target;
   if(t.classList&&t.classList.contains('t-hm')&&t.value){t.value=normHM(t.value);t.classList.toggle('bad',parseHM(t.value)==null);if(sheetLive)sheetLive()}
   if(t.classList&&t.classList.contains('t-date')&&t.value){const d=parseDate(t.value);t.classList.toggle('bad',!d);if(d){t.value=fmtDate(d);if(t.dataset.k){UI.draft[t.dataset.k]=t.value;saveDraft()}}}
-  t4Commit(t);
+  t4Commit(t);if(t.dataset&&/_ato$/.test(t.dataset.of||''))railSync();
   if(renderPending)setTimeout(()=>{if(renderPending)softRender()},60);
 });
 // Enter in an ordinary field goes to the next one (the iPad keyboard says "další"/next); after the last field of a form
@@ -4199,12 +4279,14 @@ document.addEventListener('submit',async e=>{
 });
 
 /* ---------- boot ---------- */
-if(self.ETL_ATIS)ETL_ATIS.bind({nextField,commit:t4Commit,prefs:()=>{const u=me();return u&&u.prefs||null},ofpOf,ofpVal,ofpSet,ofps:()=>Object.values((S&&S.ofps)||{}),taxiRoutes:()=>Object.values((S&&S.taxiRt)||{}),rtSave:(apt,name,form)=>{const u=me(),nm=rtNm(name),a=rtApt(apt);if(!u||!nm)return false;emit([['taxi.route',{apt:a,name:nm,form:form==='L'?'L':'R',on:true}]]);toast(`${rtTok({name:nm,form})} – ${a||'všechna letiště'}`);return true},arrApt:o=>ofpVal(o,'dv')?divTo(o):o.des,noteBtn,atcDone,noteSheet:(oid,key,wpt)=>{openNoteEditor(oid,key,wpt);noteAction('note-tab','txt')}});
+if(self.ETL_ATIS)ETL_ATIS.bind({nextField,commit:t=>{t4Commit(t);if(t&&t.dataset&&/_ato$/.test(t.dataset.of||''))railSync()},prefs:()=>{const u=me();return u&&u.prefs||null},ofpOf,ofpVal,ofpSet,ofps:()=>Object.values((S&&S.ofps)||{}),taxiRoutes:()=>Object.values((S&&S.taxiRt)||{}),rtSave:(apt,name,form)=>{const u=me(),nm=rtNm(name),a=rtApt(apt);if(!u||!nm)return false;emit([['taxi.route',{apt:a,name:nm,form:form==='L'?'L':'R',on:true}]]);toast(`${rtTok({name:nm,form})} – ${a||'všechna letiště'}`);return true},arrApt:o=>ofpVal(o,'dv')?divTo(o):o.des,noteBtn,atcDone,noteSheet:(oid,key,wpt)=>{openNoteEditor(oid,key,wpt);noteAction('note-tab','txt')}});
 if(PH())PH().bind({db:()=>db,online:()=>!!db&&!SIMOFF&&navigator.onLine!==false&&net.state!=='auth'&&net.state!=='local',onChange:()=>{renderPill();const sb=document.getElementById('syncbody');if(sb)sb.innerHTML=syncDetails()}});
 themeApply(themeGet());try{window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(themeGet()==='auto')themeApply('auto')})}catch(e){}
 rebuild();render();initDb();
 checkOffline();if('serviceWorker' in navigator){navigator.serviceWorker.ready.then(()=>setTimeout(checkOffline,500)).catch(()=>{});navigator.serviceWorker.addEventListener('controllerchange',()=>setTimeout(checkOffline,500))}
 setInterval(()=>{if(off.ready!==true)checkOffline()},15000);
+setInterval(()=>{const r=document.querySelector('.orail');if(!r||document.hidden)return;const c=r.querySelector('.r-clk');if(c)c.innerHTML=nowHM()+'<small>Z</small>';
+  const o=ofpOf(r.dataset.rail);if(o&&r.querySelector('[data-act="rail-undo"]')&&!railUndoOn(o))railSync()},5000);
 setInterval(()=>{const b=document.querySelector('.nowrow [data-act="ofp-atc"]');if(!b||document.hidden)return;
   const ae=document.activeElement;if(ae&&ae.matches&&ae.matches('textarea,select,input:not(.npad):not([type=checkbox]):not([type=radio]):not([type=button])'))return;
   if(document.querySelector('#sheet:not([hidden])'))return;const dk=document.getElementById('akdock');if(dk&&!dk.hidden)return;

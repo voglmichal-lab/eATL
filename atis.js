@@ -1135,9 +1135,10 @@ function atcCommit(p) {
   return true;
 }
 function atcRefresh(p) { const o = API.ofpOf(p.oid), el = document.getElementById(nbId(p.oid, p.key)); if (o && el && API.noteBtn) { document.querySelectorAll('.ofp-notebtn span.last').forEach(x => x.classList.remove('last')); el.outerHTML = API.noteBtn(o, p.key, p.wpt, false) } }
-function openAtc(oid, key, label, pts, wpt) {
+// note = a free note from the side rail: the same list with the UTC time, the keypad starts on letters
+function openAtc(oid, key, label, pts, wpt, note) {
   const o = API.ofpOf(oid); if (!o || o.closed || o.void) return;
-  rtDrop(ACT); const p = ACT; ACT = { mode: 'atc', oid, key, label: label || wpt || '', wpt: wpt || label || '', pts: Array.isArray(pts) ? pts : [], cur: '', abc: false }; HINT = null;
+  rtDrop(ACT); const p = ACT; ACT = { mode: 'atc', oid, key, label: label || wpt || '', wpt: wpt || label || '', pts: Array.isArray(pts) ? pts : [], cur: '', abc: !!note, note: !!note }; HINT = null;
   leave(p); renderDock();
 }
 function atcPress(code) {
@@ -1206,9 +1207,9 @@ function renderAtc() {
   if (!o || o.closed || o.void || !el || sheetOpen) { if (!o || o.closed || o.void || !el) ACT = null; hideDock(); return }
   el.classList.add('editing');
   const d = dockEl(), cur = ACT.cur;
-  d.querySelector('#ak-title').textContent = 'ATC · ' + ACT.label;
+  d.querySelector('#ak-title').textContent = (ACT.note ? 'POZNÁMKA · ' : 'ATC · ') + ACT.label;
   const hint = d.querySelector('#ak-hint'); hint.classList.toggle('warn', !!HINT);
-  hint.innerHTML = cur ? `<span class="ak-noteread">${esc(cur)}<span class="ak-caret"></span>${ACT.rs ? esc(ACT.rs) : ''}</span>` : esc(HINT || 'Jak zazní: CLB / DES a výška (FL a číslo), HDG a kurz, DCT a bod, CROSS a bod a hladina… Přidat › zapíše s časem UTC, další instrukce hned za ní.');
+  hint.innerHTML = cur ? `<span class="ak-noteread">${esc(cur)}<span class="ak-caret"></span>${ACT.rs ? esc(ACT.rs) : ''}</span>` : esc(HINT || (ACT.note ? 'Volný text písmeny a číslicemi, delší přes Text z iPadu. Přidat › zapíše s časem UTC.' : 'Jak zazní: CLB / DES a výška (FL a číslo), HDG a kurz, DCT a bod, CROSS a bod a hladina… Přidat › zapíše s časem UTC, další instrukce hned za ní.'));
   const parts = atcParts(API.ofpVal(o, ACT.key));
   let ch = (API.noteSheet ? '<button type="button" class="ak-chip pre" data-ak="ipad:">Text z iPadu<small>volný text</small></button>' : '') + (parts.length ? '<span class="ak-cl">Zapsáno:</span>' : '') + parts.map((x, i) => `<span class="ak-ent">${esc(x)}<button type="button" data-ak="ad:${i}" aria-label="Smazat ${esc(x)}">×</button></span>`).join('');
   if (/(^| )(DCT|CROSS)( [A-Z0-9]*)?$/.test(cur) && ACT.pts.length) ch = '<span class="ak-cl">Body tratě:</span>' + ACT.pts.map(x => `<button type="button" class="ak-chip" data-ak="pt:${esc(x)}">${esc(x)}</button>`).join('');
@@ -1406,7 +1407,7 @@ function bind(api) {
 function after() { if (ACT) renderDock(); else hideDock() }
 
 return {
-  bind, field, after, cfgEditor, cfgResult, lineOf, plan, FIELDS, openAtc, nbId, openNum, rtUsedAll, rtMark,
+  bind, field, after, cfgEditor, cfgResult, lineOf, plan, FIELDS, openAtc, nbId, openNum, domId, openField: (oid, key) => open(oid, key), rtUsedAll, rtMark,
   // the sheet closes: a keypad for one of its fields goes too
   closeNum: () => { if (ACT && ACT.mode === 'num' && !numEl(ACT)) close() },
   // for tests
