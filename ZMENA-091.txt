@@ -1,0 +1,27 @@
+eTechLog – změna Z-091
+Verze: 0.7.53 (navazuje na Z-089 / 0.7.51, která je v repu; obsahuje i nenahranou Z-090)
+
+V Supabase se nic nespouští. config.js se nemění.
+
+Poznámky letu – okno
+- Tlačítko Poznámka v boční liště otevře okno „Poznámky letu“.
+  Nahoře pole pro novou poznámku (klávesnice iPadu, Enter nebo Přidat). Zapíše se s časem UTC k letu –
+  nic se nepřiřazuje samo (dřív šla poznámka k bodu, např. ESSB).
+- Pod tím poznámky od nejnovější. U každé je nabídka, kam patří: Let (obecná), bod trati (i bod přidaný ATC,
+  při divertu body divertu), ATIS DEP / ARR / DIV, clearance, taxi.
+- Přiřazená poznámka se ukáže i na svém místě: u bodu v navigačním logu (✎ čas text), pod řádkem ATIS / clearance /
+  taxi, a v PDF na tom místě. V přehledu zůstává – uložená je jen jednou.
+- × poznámku smaže. Zpět v liště vrátí poslední změnu (přidání, přiřazení i smazání).
+- Pod tlačítkem Poznámka je počet poznámek; v Přejít → Poznámky (počet) otevře okno.
+- Dole na stránce OFP (v každé fázi, i ve Shrnutí) je přehled poznámek podle času, u přiřazených „→ VNV“.
+  Ťuknutím se otevře okno. V PDF oddíl „Poznámky letu“ s obecnými poznámkami.
+- Dřívější pole Poznámky (volný text) dole se ukazuje, jen když v něm u letu už něco je.
+
+Pole poznámek u ATIS, clearance a taxi
+- „Poznámka klávesnicí iPadu“ zůstala jen u ATIS (kvůli rychlým volbám), bez „jen výjimečně“.
+- U clearance a taxi pole zmizelo; ukáže se, jen když v něm už nějaká poznámka je (aby šla opravit).
+
+Oprava
+- Anglická verze: „Zapsáno“ u závad zase „Reported“ (od Z-089 se omylem ukazovalo „Written“).
+
+Návrat na předchozí verzi: nahrát všechny soubory z eatl-Z-089-v0.7.51.zip.

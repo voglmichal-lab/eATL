@@ -759,7 +759,9 @@ function timeHTML(f) {
   return slotHTML(f, i, f.L[i]).replace('class="ak-slot', 'class="ak-slot mini hdr');
 }
 // the line that goes to the OFP – no label, a thin line above it parts it from the boxes and notes (empty: nothing shown)
-function outHTML(f) { const line = f.st.text; return line ? `<span class="mono">${esc(line)}</span>` : '' }
+// …and under it the flight notes assigned to this field in the notes window (✎ time text)
+const fnHTML = (o, key) => (API.fnAt ? API.fnAt(o, key) : []).map(x => `<span class="atf-fn">✎ ${esc(x)}</span>`).join('');
+function outHTML(f) { const line = f.st.text; return (line ? `<span class="mono">${esc(line)}</span>` : '') + fnHTML(f.o, f.key) }
 function remsHTML(f) {
   const r = userCfg().rem; if (!r.length) return '';
   return '<span class="label">Rychle do poznámky</span>' + r.map(x => `<button type="button" class="ak-rem" data-ak-rem="${esc(x)}" data-ak-f="${f.key}" data-ak-o="${esc(f.o.ofpId)}">${esc(x.replace(/_/g, '…'))}</button>`).join('');
@@ -776,13 +778,13 @@ function field(o, key, locked) {
   const live = !(locked || o.closed || o.void), st0 = live && F0.type === 'atis' ? load(o, key) : null;
   const tm = st0 ? `<span class="atf-tm" id="${id}-tm">${timeHTML({ o, key, type: F0.type, v: st0.v, st: st0, prev: st0.prev, L: slotsOf(F0.type) })}</span>` : '';
   const head = `<div class="atf-h"><span class="label">${esc(F0.title)}</span><span class="mono muted">${esc(apt)}${F0.type === 'clr' && o.des ? ' → ' + esc(o.des) : ''}</span>${tm}${F0.type === 'atis' && !(locked || o.closed || o.void) ? `<span class="sp"></span><button type="button" class="btn sm" data-ak-new="${key}" data-ak-o="${esc(o.ofpId)}">Nový ATIS</button>` : ''}</div>`;
-  if (locked || o.closed || o.void) return `<div class="atf">${head}<p class="mono atf-ro">${esc(API.ofpVal(o, key) || '–')}</p></div>`;
+  if (locked || o.closed || o.void) return `<div class="atf">${head}<p class="mono atf-ro">${esc(API.ofpVal(o, key) || '–')}</p>${fnHTML(o, key) ? `<div class="atf-out">${fnHTML(o, key)}</div>` : ''}</div>`;
   const st = load(o, key), f = { o, key, type: F0.type, v: st.v, st, prev: st.prev, L: slotsOf(F0.type) };
   // a line stored by an older version (wind 030/04) is written again in today's form while the flight is open
   if (st.saved) { const ln = lineOf(F0.type, st.v, (st.note || '').trim()); if (ln !== st.text) { save(o, key, st, true); st.text = ln } }
   return `<div class="atf" id="${id}">${head}
     <div class="ak-slots" id="${id}-sl" role="group" aria-label="${esc(F0.title)}">${slotsHTML(f)}</div>
-    <div class="atf-note" data-keep><input type="text" id="${id}-nt" data-ak-note="${key}" data-ak-o="${esc(o.ofpId)}" value="${esc(st.note)}" placeholder="Poznámka klávesnicí iPadu, jen výjimečně" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Poznámka ${esc(F0.title)}"></div>
+    ${F0.type === 'atis' || (st.note || '').trim() ? `<div class="atf-note" data-keep><input type="text" id="${id}-nt" data-ak-note="${key}" data-ak-o="${esc(o.ofpId)}" value="${esc(st.note)}" placeholder="Poznámka klávesnicí iPadu" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Poznámka ${esc(F0.title)}"></div>` : ''}
     ${F0.type === 'atis' ? `<div class="ak-rems" id="${id}-rm">${remsHTML(f)}</div>` : ''}
     <div class="atf-out" id="${id}-out">${outHTML(f)}</div>
     ${isTaxi(f) ? `<div class="rt-ask-w" id="${id}-ra">${rtAskHTML(f)}</div>` : ''}
@@ -1130,15 +1132,16 @@ function atcCommit(p) {
   const t = atcOrder(String(p.cur || '').replace(/·/g, ' ').replace(/\s+/g, ' ').trim()).replace(/(^| )FREQ (\d{3})(?:\.(\d*))?(?= |$)/g, (x, a, m, dec) => a + 'FREQ ' + m + '.' + (dec || '').padEnd(2, '0')); if (!t) return false;
   const o = API.ofpOf(p.oid); if (!o || o.closed || o.void) return false;
   const parts = atcParts(API.ofpVal(o, p.key)); parts.push(utcHM() + ' ' + t);
-  API.ofpSet(p.oid, p.key, parts.join(NOTE_SEP)); p.cur = ''; p.abc = false;
+  API.ofpSet(p.oid, p.key, parts.join(NOTE_SEP)); p.cur = ''; p.abc = !!p.note;
   if (API.atcDone) API.atcDone(p.oid, p.key, t);
   return true;
 }
 function atcRefresh(p) { const o = API.ofpOf(p.oid), el = document.getElementById(nbId(p.oid, p.key)); if (o && el && API.noteBtn) { document.querySelectorAll('.ofp-notebtn span.last').forEach(x => x.classList.remove('last')); el.outerHTML = API.noteBtn(o, p.key, p.wpt, false) } }
-// note = a free note from the side rail: the same list with the UTC time, the keypad starts on letters
-function openAtc(oid, key, label, pts, wpt, note) {
+// note = a free note (side rail): the same list with the UTC time, the keypad starts on letters;
+// keep = the page is not scrolled to the list (a note from the rail goes to the overview at the bottom of the page)
+function openAtc(oid, key, label, pts, wpt, note, keep) {
   const o = API.ofpOf(oid); if (!o || o.closed || o.void) return;
-  rtDrop(ACT); const p = ACT; ACT = { mode: 'atc', oid, key, label: label || wpt || '', wpt: wpt || label || '', pts: Array.isArray(pts) ? pts : [], cur: '', abc: !!note, note: !!note }; HINT = null;
+  rtDrop(ACT); const p = ACT; ACT = { mode: 'atc', oid, key, label: label || wpt || '', wpt: wpt || label || '', pts: Array.isArray(pts) ? pts : [], cur: '', abc: !!note, note: !!note, keep: !!keep }; HINT = null;
   leave(p); renderDock();
 }
 function atcPress(code) {
@@ -1222,7 +1225,7 @@ function renderAtc() {
   paintGroups(d, null);
   if (!ACT.abc) atcLight(d, cur);
   const was = d.hidden; d.hidden = false;
-  requestAnimationFrame(() => { document.body.style.paddingBottom = (d.offsetHeight + 16) + 'px'; if (was || VIS !== id) { VIS = id; ensureVisible(id) } });
+  requestAnimationFrame(() => { document.body.style.paddingBottom = (d.offsetHeight + 16) + 'px'; if (was || VIS !== id) { VIS = id; if (!ACT || !ACT.keep) ensureVisible(id) } });
 }
 
 // ---------- numbers only: performance fields (TO / LD weight, V-speeds, distances, flaps) ----------

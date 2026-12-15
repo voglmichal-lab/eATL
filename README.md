@@ -380,8 +380,19 @@ Je to jen zkratka: všechna pole na stránce zůstávají a fungují jako dřív
   nezobrazuje (polohu ukazuje purpurový řádek), v tabulce divertu zůstává ukazatel ▶ TEĎ bez tlačítka.
 - **✓ Nad TUPAR teď** – ATO dalšího bodu = čas teď, hned se otevře palivo toho bodu (může zůstat prázdné).
 - **Palivo** – palivo u bodu před dalším bodem: přeletěného, nebo vynechaného directem (*abeam*).
-- **Poznámka** – volný text s časem ke stejnému bodu jako ATC; klávesnice začne písmeny, delší text přes *Text z iPadu*.
+- **Poznámka** – otevře okno **Poznámky letu** (od 0.7.53): pole pro novou poznámku (klávesnice iPadu, Enter nebo
+  *Přidat*), zapíše se s časem UTC **k letu** – nic se nepřiřazuje samo. Pod tím poznámky od nejnovější; u každé nabídka,
+  kam patří: *Let (obecná)*, bod trati (i bod přidaný ATC, při divertu body divertu), ATIS DEP / ARR / DIV, clearance,
+  taxi. Přiřazená poznámka se ukáže i na svém místě – u bodu v navigačním logu (✎ čas text), pod řádkem ATIS /
+  clearance / taxi – a v PDF tam; v přehledu zůstává (uložená je jen jednou). × smaže; *Zpět* v liště vrátí poslední
+  změnu (přidání, přiřazení, smazání). Pod tlačítkem počet poznámek.
+- **Poznámky letu** dole na stránce OFP (v každé fázi, i ve Shrnutí): přehled v pořadí podle času, u přiřazených
+  „→ VNV“; ťuknutím se otevře okno. V PDF oddíl *Poznámky letu* jen pro obecné (nepřiřazené) poznámky.
+  Dřívější pole *Poznámky* (volný text) se ukazuje, jen když v něm u letu už něco je.
+- Pole „Poznámka klávesnicí iPadu“ zůstalo jen u ATIS (kvůli rychlým volbám); u clearance a taxi se ukáže, jen když
+  v něm už poznámka je.
 - **Přejít** – ATIS DEP, clearance, taxi, trať, ATIS ARR (DIV), příletová clearance, taxi ARR, přistání; ✓ = vyplněno.
+  *Poznámky (počet)* otevře okno poznámek.
   Nevyplněné pole ATIS / clearance / taxi rovnou otevře klávesnici, vyplněné jen ukáže.
 - **Poslední zápis** a **Zpět** – dvě minuty po zápisu (ATO, ATC, poznámka) ho jde vrátit, i direct, který instrukce zapnula.
 
