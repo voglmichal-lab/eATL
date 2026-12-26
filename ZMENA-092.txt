@@ -1,0 +1,28 @@
+eTechLog – změna Z-092
+Verze: 0.7.54 (navazuje na Z-091 / 0.7.53)
+
+V Supabase se nic nespouští. config.js se nemění.
+
+ATIS
+- Druhá dráha (+ RWY): 04 už jde zapsat, 00 ne. Číslice se hlídaly podle první dráhy, ne podle té, kterou píšete.
+  Každá dráha je 01–36.
+- Spletené písmeno: když písmeno napíšete jako poslední a hned ho opravíte (přepsáním nebo ⌫), je to oprava,
+  ne nový ATIS. Nový ATIS (předchozí se přeškrtne pod polem) vznikne jen tlačítkem Nový ATIS, nebo když změníte
+  písmeno u ATIS zapsaného dřív (pole otevřené po víc než dvou minutách).
+- Klávesy větru: VRB má popisek „proměnlivý“, klávesa V je teď „220V280“ s popiskem „směr od–do“ – ukazuje, co zapíše.
+
+ATC instrukce
+- Po DCT a vybraném bodu je nad klávesnicí „THEN ›“ a další bod: DCT OKABI THEN ANG.
+  Vynechají se body před OKABI i mezi OKABI a ANG. Tabulka se překreslí hned (dřív až při dalším překreslení).
+  Zpět v liště vrátí oba directy.
+
+Příletová clearance
+- Nové pole TRANSITION mezi STAR a APP. Je vidět vždy, ale Další › ho přeskočí (často se nedává).
+  Ťuknutím, pak název nebo bod písmeny a číslicemi. V řádku do OFP: TRANS CASTE.
+  Kdo má v Můj účet vlastní pořadí polí, má ho hned za STAR.
+
+Klávesnice – Hotovo
+- Když je klávesnice otevřená a stránku dorolujete až dolů (do místa pro klávesnici), Hotovo už stránku neposune
+  na konec (na Poznámky letu). Místo zůstane, dokud stránku neposunete nahoru.
+
+Návrat na předchozí verzi: nahrát všechny soubory z eatl-Z-091-v0.7.53.zip.

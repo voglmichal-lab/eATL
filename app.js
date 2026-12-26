@@ -1620,11 +1620,18 @@ function atcPts(o,key){if(!o)return [];let m=/^w(\d+)_note$/.exec(key);const ok=
   return []}
 // "DCT BISBA" written on the keypad shortens the route like the DCT button, when BISBA is a point ahead
 function atcDone(oid,key,t){const o=ofpOf(oid);if(o){const ps=noteParts(ofpVal(o,key));RAIL.undo={oid,t:Date.now(),set:[[key,ps.slice(0,-1).join(NOTE_SEP)]],label:(ps[ps.length-1]||t)+(railWp(o,key)?' · '+railWp(o,key):'')}}
-  atcDct(oid,key,t);railSync()}
+  // a direct changes the log (skipped points, ETO): drawn again at once
+  if(atcDct(oid,key,t))render();else railSync()}
+// DCT RAPET (THEN ARPEG …): a direct to each point in turn, each from the one before – the points between are skipped
 function atcDct(oid,key,t){const m=/(?:^| )DCT ([A-Z0-9]{2,7})(?= |$)/.exec(t);const k=/^w(\d+)_note$/.exec(key);if(!m||!k)return;
-  const o=ofpOf(oid);if(!o||o.closed||o.void||ofpVal(o,'dv'))return;const {W,skip,lastPassed}=ofpCalc(o);
-  const at=+k[1];const j=W.findIndex((p,i)=>i>Math.max(lastPassed,at)&&!p.rvsm&&!skip.has(i)&&p.wpt===m[1]);if(j<0||ofpVal(o,'w'+j+'_dct'))return;
-  if(RAIL.undo&&RAIL.undo.oid===oid)RAIL.undo.set.push(['w'+j+'_dct',''],['w'+j+'_dctFrom','']);ofpDct(oid,j,at)}
+  const o=ofpOf(oid);if(!o||o.closed||o.void||ofpVal(o,'dv'))return;
+  const chain=[m[1]],re=/ THEN (?:DCT )?([A-Z0-9]{2,7})(?= |$)/y;let pos=m.index+m[0].length,r;
+  for(;;){re.lastIndex=pos;r=re.exec(t);if(!r)break;chain.push(r[1]);pos=re.lastIndex}
+  let at=+k[1],done=false;
+  for(const w of chain){const {W,skip,lastPassed}=ofpCalc(o);const j=W.findIndex((p,i)=>i>Math.max(lastPassed,at)&&!p.rvsm&&!skip.has(i)&&p.wpt===w);if(j<0)break;
+    if(!ofpVal(o,'w'+j+'_dct')){if(RAIL.undo&&RAIL.undo.oid===oid)RAIL.undo.set.push(['w'+j+'_dct',''],['w'+j+'_dctFrom','']);ofpDct(oid,j,at);done=true}
+    at=j}
+  return done}
 // direct from the last point with an ATO – or from the leg the instruction was written at, when that is further on
 function ofpDct(oid,i,at){const o=ofpOf(oid);if(!o)return;let from=0;const sk=ofpCalc(o).skip;o.wpts.forEach((p,k)=>{if(k<i&&!p.rvsm&&!sk.has(k)&&parseHM(ofpVal(o,'w'+k+'_ato'))!=null)from=k});if(at!=null&&at<i&&at>from&&!o.wpts[at].rvsm)from=at;ofpSet(oid,'w'+i+'_dct','1');ofpSet(oid,'w'+i+'_dctFrom',String(from));toast(`Direct to ${o.wpts[i].wpt} z ${o.wpts[from].wpt}`)}
 // 133355 → 133,355 · 13335 → 133,35 · also accepts 133.355 / 133,355

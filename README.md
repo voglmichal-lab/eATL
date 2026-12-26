@@ -269,6 +269,7 @@ na vlastní klávesnici eTechLogu místo klávesnice iPadu. Ťuknutím na polí�
   jen když se liší: `RWYCC 5/5/5 100% WET`, `RWYCC 5/3/5 25/100/50% WET/ST WATER/WET`, `RWYCC 2/2/2 100% 6 mm ST WATER`.
 - **Víc drah v užívání** (od 0.7.43): nejdřív vaše dráha, pak **+ RWY** a další (nejvýš tři): `RWY 24/30L`. První dráha je
   ta platná pro vás – z ní berou TAXI, STAR a ATIS ARR; ostatní jsou za lomítkem. ⌫ maže od konce.
+  Každá dráha je 01–36 – číslice se hlídají pro každou zvlášť (od 0.7.54: druhá dráha 04 jde, 00 ne).
   Vítr a stav dráhy se dají zapsat pro každou dráhu zvlášť (od 0.7.44): při víc drahách je nad klávesnicí větru a STAV RWY
   přepínač **Pro dráhu: RWY 24 · RWY 30L** (plná = ta, pro kterou se píše). Do OFP: `24: RWYCC 5/5/5 WET / 30L: RWYCC 3/3/3
   ST WATER · 24: 250/08 / 30L: 240/12`. Jeden vítr pro celé letiště se píše jako dosud, bez čísla dráhy; stav dráhy má
@@ -288,7 +289,8 @@ na vlastní klávesnici eTechLogu místo klávesnice iPadu. Ťuknutím na polí�
 - **Zvýraznění pole ATIS** (od 0.7.48): dlouhé podržení pole (asi 1,2 s; podél spodní hrany se plní tenký proužek) ho
   světle žlutě zvýrazní – např. vítr, když je to to hlavní. Znovu podržet = zrušit. Platí pro to pole letu (ATIS DEP / ARR /
   divert), zůstane i u nového písmene ATIS a po restartu. Řádek do OFP se tím nemění. Krátké ťuknutí pole otevře jako dřív.
-- **ILS** s variantou Z / Y / X a **CAT II**, RVR, vítr s nárazy (gusting) a variable between (240V320).
+- **ILS** s variantou Z / Y / X a **CAT II**, RVR, vítr s nárazy (gusting) a kolísáním směru (240V320).
+  Klávesy větru (od 0.7.54): **VRB** = *proměnlivý* (VRB 03), **220V280** = *směr od–do* (zapíše V a šest číslic).
 - **Trend:** TEMPO / BECMG nahoře, pak stejně jako v ATIS – vítr 2 5 0 1 7 G 2 7 = 250/17G27, dohlednost, jevy, oblačnost
   (`TEMPO 250/17G27 4000 −SHRA BKN015CB`). NOSIG jedním ťuknutím.
 - **Rozsvícená klávesa** ukazuje, co je zapsané: G = vítr má nárazy, VRB, V, CAVOK / 9999, druh poslední vrstvy oblačnosti,
@@ -297,7 +299,9 @@ na vlastní klávesnici eTechLogu místo klávesnice iPadu. Ťuknutím na polí�
   frekvence 118.000–136.975.
 - **Frekvence bez úvodní 1:** 2 0 5 3 = 120.53, 2 3 0 = 123.00, 1 8 0 0 5 = 118.005. S jedničkou (1 2 0 5 3) to funguje taky –
   1 a pak 1, 2 nebo 3 znamená, že jednička je napsaná. Platí v clearance i v ATC instrukcích (FREQ).
-- **Nový ATIS:** tlačítko *Nový ATIS* u pole (nebo nové písmeno v INFO). Hodnoty zůstanou, přepíšete jen co se změnilo;
+- **Nový ATIS:** tlačítko *Nový ATIS* u pole (nebo nové písmeno v INFO u ATIS zapsaného dřív – pole otevřené po víc než
+  dvou minutách). Změna písmene v tomtéž zápisu (spletené písmeno opravené hned) je oprava, ne nový ATIS (od 0.7.54).
+  Hodnoty zůstanou, přepíšete jen co se změnilo;
   co je stejné jako v předchozím ATIS, je světlejší se značkou „= K“. Celý jiný ATIS: tlačítko *Celý jiný* hodnoty smaže.
   Předchozí ATIS zůstává pod polem přeškrtnutý (do OFP a PDF jde platný).
 - **Divert:** ATIS ARR zůstává pro letiště určení, pro letiště divertu je zvlášť ATIS DIVERT (i v PDF).
@@ -311,7 +315,9 @@ na vlastní klávesnici eTechLogu místo klávesnice iPadu. Ťuknutím na polí�
 - **Výška v odletové clearance:** jedna až tři číslice = letová hladina (8 0 = FL80), čtyři nebo pět = stopy (5 0 0 0 = 5000 ft,
   od 0.7.43 i 1 2 0 0 0 = 12000 ft; 1000–1900 počká na pátou číslici nebo Další ›);
   klávesa FL není nutná. Číslice napsané hned v prázdném poli SID jdou do výšky – plán SID zůstane nabídnutý k potvrzení ✓.
-- **Příletová clearance** výšku nemá: STAR (nebo DCT bod / HDG), APP a RWY. Číslice v prázdném poli STAR jdou do RWY.
+- **Příletová clearance** výšku nemá: STAR (nebo DCT bod / HDG), **TRANSITION**, APP a RWY. Číslice v prázdném poli STAR
+  jdou do RWY. TRANSITION (od 0.7.54) je vidět vždy, ale *Další ›* ho přeskočí (často se nedává) – ťuknutím, pak název
+  nebo bod písmeny a číslicemi; v řádku `TRANS CASTE`.
   Přiblížení a dráhu v příletové clearance nabídne z ATIS ARR. Dříve použité hodnoty na letišti (SID, dráhy, TL, výšky,
   frekvence) se nabízejí z ostatních OFP.
 - Do OFP, PDF a kontroly vyplnění jde jeden normalizovaný řádek (např. `INFO K · ILS · RWY 26 · TL60 · 240° 10 kt · 9999 · FEW020 · 12/05 · Q1018 · NOSIG`).
@@ -389,6 +395,8 @@ Je to jen zkratka: všechna pole na stránce zůstávají a fungují jako dřív
 - **Poznámky letu** dole na stránce OFP (v každé fázi, i ve Shrnutí): přehled v pořadí podle času, u přiřazených
   „→ VNV“; ťuknutím se otevře okno. V PDF oddíl *Poznámky letu* jen pro obecné (nepřiřazené) poznámky.
   Dřívější pole *Poznámky* (volný text) se ukazuje, jen když v něm u letu už něco je.
+- **Hotovo** na klávesnici stránkou nehne (od 0.7.54): místo pod stránkou, které klávesnice udělala, zůstane, dokud se
+  stránka neposune nahoru (dřív při dorolování dolů stránka po Hotovo skočila na konec – na Poznámky letu).
 - Pole „Poznámka klávesnicí iPadu“ zůstalo jen u ATIS (kvůli rychlým volbám); u clearance a taxi se ukáže, jen když
   v něm už poznámka je.
 - **Přejít** – ATIS DEP, clearance, taxi, trať, ATIS ARR (DIV), příletová clearance, taxi ARR, přistání; ✓ = vyplněno.
@@ -417,7 +425,8 @@ u kteréhokoli bodu otevře stejnou klávesnici, volný text s diakritikou přes
 - +/− za jiným číslem (MAINT FL150, RATE napsané písmeny) přepíná `+` / `-` / nic jako dřív.
 - Druhý direct za bod prvního directu ho nahradí (DCT LANUX, pak DCT VLM): počítá se jen ten platný, úspora se nesčítá.
 - **DCT** nabídne body tratě dál po trase; `DCT MOROK` z klávesnice zkrátí trať stejně jako tlačítko DCT v řádku
-  (od bodu, u kterého je instrukce zapsaná).
+  (od bodu, u kterého je instrukce zapsaná). Po vybraném bodu je **THEN ›** a další bod (od 0.7.54):
+  `DCT OKABI THEN ANG` vynechá body před OKABI i mezi OKABI a ANG. Tabulka se překreslí hned; *Zpět* v liště vrátí oboje.
 - U vynechaného bodu (direct) je přeškrtnutý jen název – instrukce zapsané u něj zůstávají čitelné.
 
 ## Prohlídka údržby před letem / po letu (beta)

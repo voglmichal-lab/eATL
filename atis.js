@@ -31,7 +31,7 @@ const DEF = {
     rwy: { l: 'RWY', ph: '24', dig: 1, h: 'Dráha, dvě číslice. L, C nebo R přidáte tlačítkem.' },
     cond: { l: 'STAV RWY', ph: 'WET', dig: 1, skip: 1, h: 'Jak zazní: číslice = RWYCC (5 5 5 = 5/5/5), pokrytí 25–100 %, mm a číslice = hloubka, povrch. Jednou pro celou dráhu, po třetinách jen když se liší.' },
     tl: { l: 'TL', ph: '70', dig: 1, h: 'Převodní hladina: 7 0 = FL70, 1 1 0 = FL110.' },
-    wind: { l: 'VÍTR', ph: '25008', dig: 1, h: 'Směr a rychlost bez lomítka: 2 5 0 0 8. Gusting G, variable VRB, variable between V a šest číslic (2 4 0 3 2 0).' },
+    wind: { l: 'VÍTR', ph: '25008', dig: 1, h: 'Směr a rychlost bez lomítka: 2 5 0 0 8. Nárazy G, proměnlivý VRB, kolísání směru 220V280 a šest číslic (2 2 0 2 8 0).' },
     vis: { l: 'VIS', ph: 'CAVOK', dig: 1, h: 'CAVOK nebo 9999 jedním ťuknutím. Kilometry (1 0) i metry (4 0 0 0). Nízká dohlednost: RVR.' },
     rvr: { l: 'RVR', ph: '550', dig: 1, skip: 1, h: 'RVR v metrech, třetiny dráhy oddělte lomítkem: 5 5 0 / 6 0 0 / 5 0 0.' },
     wx: { l: 'JEVY', ph: '−RA', skip: 1, h: '− = slabý (light), + = silný (heavy). Pak popis a jev: − SH RA = −SHRA, light shower rain. Pak rovnou oblačnost.' },
@@ -48,6 +48,7 @@ const DEF = {
   },
   star: {
     route: { l: 'STAR', ph: 'STAR', dig: 1, w: 1, ghost: 'star', fix: 'starFix', h: 'Plán z OFP potvrdíte ✓. Jiný STAR: ťukněte bod a doplňte číslo a písmeno. Jen bod tratě (WW673): DCT a bod. Kurz: HDG a tři číslice.' },
+    trans: { l: 'TRANSITION', ph: 'TRANS', dig: 1, skip: 1, vis: 1, h: 'Transition ze STAR na přiblížení, když ji dostanete: název nebo bod písmeny a číslicemi.' },
     app: { l: 'APP', ph: 'ILS', ghost: 'arrApp', h: 'Typ přiblížení. Hodnotu z ATIS ARR potvrdíte ✓.' },
     rwy: { l: 'RWY', ph: '24', dig: 1, ghost: 'arrRwy', h: 'Dráha. Hodnotu z ATIS ARR potvrdíte ✓.' }
   },
@@ -64,8 +65,8 @@ const DEF = {
 // VIA and the route name have no standing help text: the keypad and the chips above it say enough (warnings still show)
 const TYPE_NAME = { atis: 'ATIS (DEP i ARR)', clr: 'Odletová clearance', star: 'Příletová clearance', taxi: 'Taxi – odlet', taxiA: 'Taxi – přílet' };
 const PRESETS = {
-  icao: { atis: ['info', 'time', 'app', 'rwy', 'cond', 'tl', 'wind', 'vis', 'rvr', 'wx', 'cld', 'tdp', 'qnh', 'trend'], clr: ['route', 'alt', 'sq', 'freq'], star: ['route', 'app', 'rwy'], taxi: ['rwy', 'hp', 'via'], taxiA: ['via', 'stand'] },
-  us: { atis: ['info', 'time', 'wind', 'vis', 'rvr', 'wx', 'cld', 'tdp', 'qnh', 'app', 'rwy', 'cond', 'tl', 'trend'], clr: ['route', 'alt', 'sq', 'freq'], star: ['route', 'app', 'rwy'], taxi: ['rwy', 'hp', 'via'], taxiA: ['via', 'stand'] }
+  icao: { atis: ['info', 'time', 'app', 'rwy', 'cond', 'tl', 'wind', 'vis', 'rvr', 'wx', 'cld', 'tdp', 'qnh', 'trend'], clr: ['route', 'alt', 'sq', 'freq'], star: ['route', 'trans', 'app', 'rwy'], taxi: ['rwy', 'hp', 'via'], taxiA: ['via', 'stand'] },
+  us: { atis: ['info', 'time', 'wind', 'vis', 'rvr', 'wx', 'cld', 'tdp', 'qnh', 'app', 'rwy', 'cond', 'tl', 'trend'], clr: ['route', 'alt', 'sq', 'freq'], star: ['route', 'trans', 'app', 'rwy'], taxi: ['rwy', 'hp', 'via'], taxiA: ['via', 'stand'] }
 };
 const OFF_DEF = { atis: ['time'] };
 const FIELDS = { atisDep: { type: 'atis', title: 'ATIS DEP' }, clr: { type: 'clr', title: 'ATC clearance' }, taxiDep: { type: 'taxi', title: 'TAXI DEP' }, atisArr: { type: 'atis', title: 'ATIS ARR' }, clrArr: { type: 'star', title: 'Příletová clearance' }, atisDiv: { type: 'atis', title: 'ATIS DIVERT' }, taxiArr: { type: 'taxiA', title: 'TAXI ARR' } };
@@ -80,7 +81,7 @@ function sanitize(c) {
   for (const t of Object.keys(DEF)) {
     const seen = new Set();
     o[t] = (Array.isArray(c[t]) ? c[t] : []).filter(x => x && DEF[t][x.k] && !seen.has(x.k) && seen.add(x.k)).map(x => ({ k: x.k, on: x.on !== false }));
-    for (const k of PRESETS.icao[t]) if (!seen.has(k)) o[t].push({ k, on: !(OFF_DEF[t] || []).includes(k) });
+    PRESETS.icao[t].forEach((k, n) => { if (seen.has(k)) return; seen.add(k); const it = { k, on: !(OFF_DEF[t] || []).includes(k) }, a = n ? o[t].findIndex(x => x.k === PRESETS.icao[t][n - 1]) : -1; if (a >= 0) o[t].splice(a + 1, 0, it); else o[t].push(it) });
   }
   return o;
 }
@@ -94,7 +95,7 @@ function empty(type, dest) {
   if (type === 'clr') return { route: '', alt: '', sq: '', freq: '' };
   if (type === 'taxi') return { rwy: '', hp: '', via: [] };
   if (type === 'taxiA') return { via: [], stand: '' };
-  return { route: '', app: '', rwy: '' };   // arrival clearance: no altitude
+  return { route: '', trans: '', app: '', rwy: '' };   // arrival clearance: no altitude
 }
 
 // ---------- formatting (stored values stay as typed; the line is normalized) ----------
@@ -215,7 +216,7 @@ function fmtSlot(k, v, live, out) {
 function outSlot(k, v) {
   const s = fmtSlot(k, v, false, true); if (!s) return '';
   return k === 'info' ? 'INFO ' + s : k === 'time' ? s + 'Z' : k === 'rwy' ? 'RWY ' + s : k === 'tl' ? 'TL' + s : k === 'qnh' ? 'Q' + s : k === 'rvr' ? 'RVR ' + s : k === 'sq' ? 'SQ ' + s
-    : k === 'hp' ? 'HP ' + s : k === 'via' ? 'VIA ' + s : k === 'stand' ? 'STAND ' + s : s;
+    : k === 'hp' ? 'HP ' + s : k === 'via' ? 'VIA ' + s : k === 'stand' ? 'STAND ' + s : k === 'trans' ? 'TRANS ' + s : s;
 }
 function lineOf(type, v, note, cfg) { const a = slotsOf(type, cfg).map(s => s.k === 'rwy' ? outSlot('rwy', rwyText(v)) : type === 'atis' && PER.includes(s.k) ? perText(v, s.k, false, true) : outSlot(s.k, v[s.k])); if (note) a.push(note); return a.filter(Boolean).join(' · ') }
 
@@ -477,7 +478,10 @@ function letter(f, k, L) {
   if (isTaxi(f)) { taxiLetter(f, k, L, fresh); return }
   if (k === 'info') {
     const others = f.L.some((s, i) => s.k !== 'info' && hasVal(f, i));
+    const bk0 = f.o.ofpId + '|' + f.key, old = (BASE[bk0] && BASE[bk0].info === v.info) || ACT.wantNew;
+    if (f.type === 'atis' && v.info && L !== v.info && others && f.prev && !old) { v.info = L; adv(f); return }
     if (f.type === 'atis' && v.info && L !== v.info && others && f.prev) {
+      ACT.wantNew = false;
       const last = f.prev[f.prev.length - 1], snap = JSON.stringify(Object.assign({}, v, { info: '' }));
       // a mistyped letter right after the switch is replaced, not archived
       // fields rewritten before the letter (time first, then E → F) belong to the new ATIS: the old one keeps its own values
@@ -491,6 +495,7 @@ function letter(f, k, L) {
     }
     v.info = L; adv(f); return;
   }
+  if (k === 'trans') { if (fresh) v.trans = ''; if (String(v.trans || '').length < 7) v.trans = (v.trans || '') + L; return }
   if (k === 'route') {
     if (isDct(v.route) && !fresh) { const p = v.route.slice(4); if (p.length < 7) v.route = 'DCT ' + p + L; return }
     if (fresh || isHdg(v.route) || isDct(v.route)) v.route = ''; if (v.route.length < 9) v.route += L; if (ROUTE_RE.test(v.route)) adv(f);
@@ -548,7 +553,8 @@ function okDigit(v, k, d, fresh) {
   if (!/^\d$/.test(d)) return true; const n = +d;
   const val = x => fresh ? '' : (v[x] || '');
   switch (k) {
-    case 'rwy': { const p = /[LCR]$/.test(val('rwy')) || val('rwy').length >= 2 ? '' : val('rwy'); return rwyOk(p, n) }
+    case 'rwy': { if (ACT && ACT.r2) { const x = String(v.rwy2 || '').split('/').pop(); return !/^\d{2}/.test(x) && rwyOk(x, n) }
+      const p = /[LCR]$/.test(val('rwy')) || val('rwy').length >= 2 ? '' : val('rwy'); return rwyOk(p, n) }
     case 'via': {
       const a = v.via || [], last = a[a.length - 1];
       if (last && isRwyI(last)) return /^RWY\d?$/.test(last) && rwyOk(last.slice(3), n);
@@ -592,6 +598,7 @@ function digit(f, k, d) {
       if (/[LCR]$/.test(v.rwy) || v.rwy.length >= 2) v.rwy = ''; v.rwy += d; if (v.rwy.length === 2 && !isTaxi(f)) adv(f); return;
     case 'via': if (!viaDigit(f, d)) { const t = f.type === 'taxi' ? 'rwy' : 'stand', j = idxOf(f, t); if (j < 0) return; setSlot(f, j); digit(f, t, d) } return;
     case 'hp': if (v.hp.length < 4) v.hp += d; return;
+    case 'trans': if (String(v.trans || '').length < 7) v.trans = (v.trans || '') + d; return;
     case 'stand': if (v.stand.length < 5) v.stand += d; return;
     case 'cond': { const c = v.cond;
       // after "mm" digits are the depth of that third, otherwise the runway condition code 0–6
@@ -747,7 +754,7 @@ function slotHTML(f, i, s) {
   return `<button type="button" class="ak-slot${s.w ? ' wide' : ''}${g ? ' ghost' : ''}${same ? ' carry' : ''}${hl ? ' hl' : ''}${on ? ' on' : ''}${on && ACT.fresh ? ' fresh' : ''}" data-ak-slot="${i}" data-ak-f="${f.key}" data-ak-o="${esc(f.o.ofpId)}" aria-pressed="${on}"><span class="sl">${esc(s.l)}</span>${inner}</button>`;
 }
 function slotsHTML(f) {
-  const show = (s, i) => !s.skip || hasVal(f, i) || (ACT && ACT.oid === f.o.ofpId && ACT.key === f.key && ACT.s === i);
+  const show = (s, i) => !s.skip || s.vis || hasVal(f, i) || (ACT && ACT.oid === f.o.ofpId && ACT.key === f.key && ACT.s === i);
   const out = f.L.map((s, i) => show(s, i) ? slotHTML(f, i, s) : '');
   // ATIS: the broadcast time is not a box in the row – it sits in the heading next to the airport (timeHTML)
   if (f.type === 'atis') { const i = f.L.findIndex(s => s.k === 'time'); if (i >= 0) out[i] = '' }
@@ -829,14 +836,14 @@ function perSwap(f) {
   const main = f.v[k]; f.v[k] = e[k]; return () => { e[k] = f.v[k]; f.v[k] = main } }
 // rows follow the ATIS: wind + visibility, cloud, the rest of the cloud + the keys that open another keypad (outlined, with an arrow –
 // they do not write a value themselves), the trend at the end
-const MET_TOK = [['VRB', 'variable'], ['G', 'gusting'], ['V', 'var. between'], ['CAVOK', ''], ['9999', '10 km +'],
+const MET_TOK = [['VRB', 'proměnlivý'], ['G', 'gusting'], ['V', 'směr od–do', '220V280'], ['CAVOK', ''], ['9999', '10 km +'],
   ['FEW', 'few'], ['SCT', 'scattered'], ['BKN', 'broken'], ['OVC', 'overcast'], ['NSC', 'no sig. cloud'],
   ['CB', ''], ['TCU', ''], ['VV', 'vert. vis'], ['RVR', 'runway vis. ›', null, 0, 'nav'], ['JEVY', 'déšť, mlha… ›', null, 0, 'nav'],
   ['TEMPO', ''], ['BECMG', ''], ['NOSIG', ''], ['STAV RWY', 'kontaminace · RWYCC ›', null, 1, 'nav']];
 const WX_TOK = [['−', 'light'], ['+', 'heavy'], ['VC', 'vicinity'], ['SH', 'showers'], ['TS', 'thunderstorm'], ['RA', 'rain'], ['SN', 'snow'], ['DZ', 'drizzle'], ['FZ', 'freezing'], ['GR', 'hail'], ['BR', 'mist'], ['FG', 'fog'], ['HZ', 'haze'], ['PL', 'ice pellets'], null];
 const CLD_ROW = [['FEW', 'few'], ['SCT', 'scattered'], ['BKN', 'broken'], ['OVC', 'overcast'], ['NSC', 'no sig. cloud']];
 // trend: wind first (VRB, G), then visibility, weather and cloud – TEMPO / BECMG / NOSIG sit in the chips above
-const TREND_TOK = [['VRB', 'variable'], ['G', 'gusting'], ['CAVOK', ''], ['9999', '10 km +'], ['NSW', 'no sig. wx'],
+const TREND_TOK = [['VRB', 'proměnlivý'], ['G', 'gusting'], ['CAVOK', ''], ['9999', '10 km +'], ['NSW', 'no sig. wx'],
   ['−', 'light'], ['+', 'heavy'], ['VC', 'vicinity'], ['SH', 'showers'], ['TS', 'thunderstorm'],
   ['RA', 'rain'], ['SN', 'snow'], ['DZ', 'drizzle'], ['FZ', 'freezing'], ['GR', 'hail'],
   ['BR', 'mist'], ['FG', 'fog'], ['HZ', 'haze'], ['TCU', ''], ['NSC', 'no sig. cloud'],
@@ -876,7 +883,8 @@ function keyBtn(code, label, cls, small, dis) {
   return `<button type="button" class="ak-key${cls ? ' ' + cls : ''}${g ? ' g-' + g : ''}"${g ? ` data-g="${g}"` : ''} data-ak="${esc(code)}" style="--n:${n}${m ? ';--m:' + m : ''}"${dis ? ' disabled' : ''}><span class="kl">${label}</span>${small ? `<small>${esc(small)}</small>` : ''}</button>`
 }
 // a lit key shows what is set now (G = the wind has gusts), not which keys belong to the field
-function grid(list, ON, prefix) { return list.map(x => x ? keyBtn((prefix || 'tok:') + x[0], esc(x[0]), 't' + (ON && ON.has(x[0]) ? ' on' : '') + (x[3] ? ' s2' : '') + (x[4] ? ' ' + x[4] : '') + (x[0].length > 5 ? ' sm' : ''), x[1]) : '<span></span>').join('') }
+// x = [code, caption, label shown instead of the code, wide, class]
+function grid(list, ON, prefix) { return list.map(x => { if (!x) return '<span></span>'; const lb = x[2] || x[0]; return keyBtn((prefix || 'tok:') + x[0], esc(lb), 't' + (ON && ON.has(x[0]) ? ' on' : '') + (x[3] ? ' s2' : '') + (x[4] ? ' ' + x[4] : '') + (lb.length > 5 ? ' sm' : ''), x[1]) }).join('') }
 function onSet(f, k, kind) {
   const v = f.v, S = new Set();
   if (kind === 'rwy') { const p = appParts(v.app); if (p.b) S.add(p.b); if (p.x) S.add(p.x); if (p.c) S.add('CAT II');
@@ -896,7 +904,7 @@ function onSet(f, k, kind) {
 function ctxKind(f, k) {
   if (isTaxi(f)) return 'taxi';
   if (f.type === 'atis') { if (k === 'info') return 'abc'; if (k === 'app' || k === 'rwy' || k === 'tl') return 'rwy'; if (k === 'cond') return 'cond'; if (k === 'trend') return 'trend'; if (k === 'wx') return 'wx'; if (k === 'time') return 'read'; return 'met' }
-  if (k === 'route') return f.type === 'clr' && isStr(f.v.route) ? 'turn' : 'abc'; if (f.type === 'star' && (k === 'app' || k === 'rwy')) return 'rwy'; return 'read';
+  if (k === 'route') return f.type === 'clr' && isStr(f.v.route) ? 'turn' : 'abc'; if (f.type === 'star' && (k === 'app' || k === 'rwy')) return 'rwy'; if (k === 'trans') return 'abc'; return 'read';
 }
 const chipLabel = (k, v) => k === 'rwy' ? 'RWY ' + v : k === 'tl' ? 'TL' + v : k === 'alt' ? fmtAlt(v) : k === 'freq' ? fmtFreq(v) : k === 'via' ? fmtVia(v) : k === 'stand' ? 'STAND ' + v : k === 'hp' ? 'HP ' + v : fmtRoute(v);
 function dockEl() {
@@ -910,7 +918,15 @@ function dockEl() {
   }
   return d;
 }
-function hideDock() { const d = document.getElementById('akdock'); if (d && !d.hidden) { d.hidden = true; document.body.style.paddingBottom = ''; d.classList.remove('over-sheet'); document.querySelectorAll('#sheet .sheet-body').forEach(b => { b.style.paddingBottom = '' }) } VIS = null }
+function padKeep() {
+  const b = document.body, de = document.documentElement, need = () => Math.ceil(scrollY + innerHeight - (de.scrollHeight - (parseFloat(b.style.paddingBottom) || 0)));
+  const n0 = need(); if (n0 <= 0) { b.style.paddingBottom = ''; return }   // measured before the space is changed (a read after it would already move the page)
+  b.style.paddingBottom = n0 + 'px';
+  const on = () => { const d = document.getElementById('akdock'); if (d && !d.hidden) { removeEventListener('scroll', on); return }
+    const n = need(); if (n <= 0) { b.style.paddingBottom = ''; removeEventListener('scroll', on) } else b.style.paddingBottom = n + 'px' };
+  addEventListener('scroll', on, { passive: true });
+}
+function hideDock() { const d = document.getElementById('akdock'); if (d && !d.hidden) { d.hidden = true; padKeep(); d.classList.remove('over-sheet'); document.querySelectorAll('#sheet .sheet-body').forEach(b => { b.style.paddingBottom = '' }) } VIS = null }
 const letters = (code, on) => Object.keys(PHON).map(x => keyBtn(code + x, x, 't' + (on === x ? ' on' : ''), PHON[x])).join('');
 function renderDock() {
   if (ACT && ACT.mode === 'atc') { renderAtc(); return }
@@ -1074,7 +1090,7 @@ function press(code) {
 // ---------- ATC instructions in flight: nav log notes on the same keypad, each one stamped with the UTC time ----------
 // stored like the notes of 0.6.13 ("a · b · c" under w<i>_note), so the PDF and an older version show them unchanged
 const NOTE_SEP = ' · ';
-const ATC_W = ['CLB', 'DES', 'HDG', 'DCT', 'LEFT', 'RIGHT', 'SPD', 'FREQ', 'QNH', 'SQ', 'HOLD', 'EXPECT', 'MAINT', 'OWN NAV', 'CROSS', 'RATE'];
+const ATC_W = ['CLB', 'DES', 'HDG', 'DCT', 'LEFT', 'RIGHT', 'SPD', 'FREQ', 'QNH', 'SQ', 'HOLD', 'EXPECT', 'MAINT', 'OWN NAV', 'CROSS', 'RATE', 'THEN'];
 const ATC_TOK = [['CLB', 'climb'], ['DES', 'descend'], ['FL', 'flight level'], ['HDG', 'heading'], ['DCT', 'direct to', null, 0, 'kdct'],
   ['LEFT', 'turn left'], ['RIGHT', 'turn right'], ['SPD', 'speed kt'], ['M.', 'mach'], ['FREQ', 'contact', null, 0, 'kfreq'],
   ['QNH', ''], ['SQ', 'squawk'], ['HOLD', 'holding'], ['EXPECT', ''], ['MAINT', 'maintain']];
@@ -1162,14 +1178,14 @@ function atcPress(code) {
   else if (code === 'abc:') ACT.abc = !ACT.abc;
   else if (code === 'ipad:') { const p = ACT; close(); if (API.noteSheet) API.noteSheet(p.oid, p.key, p.wpt); return }
   else if (code.startsWith('ad:')) { const parts = atcParts(API.ofpVal(o, ACT.key)); parts.splice(+code.slice(3), 1); API.ofpSet(ACT.oid, ACT.key, parts.join(NOTE_SEP)) }
-  else if (code.startsWith('pt:')) { ACT.cur = ACT.cur.replace(/(^| )(DCT|CROSS)( [A-Z0-9]*)?$/, (x, a, w) => a + w + ' ' + code.slice(3) + (w === 'CROSS' ? ' ' : '')); ACT.abc = false }
-  else if (code.startsWith('at:')) { const c = code.slice(3), was = ACT.cur; ACT.cur = atcType(ACT.cur, c); if (c === 'DCT' || c === 'CROSS') ACT.abc = true; if (ACT.cur === was && /^\d$/.test(c)) HINT = DIG_HINT.freq }
+  else if (code.startsWith('pt:')) { ACT.cur = ACT.cur.replace(/(^| )(DCT|CROSS|THEN)( [A-Z0-9]*)?$/, (x, a, w) => a + w + ' ' + code.slice(3) + (w === 'CROSS' ? ' ' : '')); ACT.abc = false }
+  else if (code.startsWith('at:')) { const c = code.slice(3), was = ACT.cur; ACT.cur = atcType(ACT.cur, c); if (c === 'DCT' || c === 'CROSS' || c === 'THEN') ACT.abc = true; if (ACT.cur === was && /^\d$/.test(c)) HINT = DIG_HINT.freq }
   atcRefresh(ACT); renderDock();
 }
 // ---- guidance: after a word, the keys that usually follow it are lit and the rest dimmed (still usable) ----
 // CLB / DES → FL or an altitude · HDG → LEFT / RIGHT and the heading · SPD → M. or knots · FREQ, QNH, SQ → digits ·
 // HOLD → the point (ABC) · EXPECT, MAINT → what is expected / kept. A value with all its digits = instruction complete → Přidat ›.
-const ATC_NEXT = { CROSS: { t: [], d: 0, abc: 1 }, CLB: { t: ['FL'], d: 1 }, DES: { t: ['FL'], d: 1 }, HDG: { t: ['LEFT', 'RIGHT'], d: 1 }, LEFT: { t: ['HDG'], d: 1 }, RIGHT: { t: ['HDG'], d: 1 },
+const ATC_NEXT = { CROSS: { t: [], d: 0, abc: 1 }, THEN: { t: [], d: 0, abc: 1 }, CLB: { t: ['FL'], d: 1 }, DES: { t: ['FL'], d: 1 }, HDG: { t: ['LEFT', 'RIGHT'], d: 1 }, LEFT: { t: ['HDG'], d: 1 }, RIGHT: { t: ['HDG'], d: 1 },
   SPD: { t: ['M.'], d: 1 }, FREQ: { t: [], d: 1, dot: 1 }, QNH: { t: [], d: 1 }, SQ: { t: [], d: 1 }, HOLD: { t: [], d: 0, abc: 1 },
   EXPECT: { t: ['CLB', 'DES', 'FL', 'DCT', 'HDG', 'SPD'], d: 1, abc: 1 }, MAINT: { t: ['FL', 'SPD', 'M.', 'HDG'], d: 1 } };
 // digits a value needs before the instruction is complete
@@ -1215,7 +1231,8 @@ function renderAtc() {
   hint.innerHTML = cur ? `<span class="ak-noteread">${esc(cur)}<span class="ak-caret"></span>${ACT.rs ? esc(ACT.rs) : ''}</span>` : esc(HINT || (ACT.note ? 'Volný text písmeny a číslicemi, delší přes Text z iPadu. Přidat › zapíše s časem UTC.' : 'Jak zazní: CLB / DES a výška (FL a číslo), HDG a kurz, DCT a bod, CROSS a bod a hladina… Přidat › zapíše s časem UTC, další instrukce hned za ní.'));
   const parts = atcParts(API.ofpVal(o, ACT.key));
   let ch = (API.noteSheet ? '<button type="button" class="ak-chip pre" data-ak="ipad:">Text z iPadu<small>volný text</small></button>' : '') + (parts.length ? '<span class="ak-cl">Zapsáno:</span>' : '') + parts.map((x, i) => `<span class="ak-ent">${esc(x)}<button type="button" data-ak="ad:${i}" aria-label="Smazat ${esc(x)}">×</button></span>`).join('');
-  if (/(^| )(DCT|CROSS)( [A-Z0-9]*)?$/.test(cur) && ACT.pts.length) ch = '<span class="ak-cl">Body tratě:</span>' + ACT.pts.map(x => `<button type="button" class="ak-chip" data-ak="pt:${esc(x)}">${esc(x)}</button>`).join('');
+  // after DCT and its point: THEN and the next point (DCT RAPET THEN ARPEG – the points between are skipped too)
+  if (/(^| )(DCT|CROSS|THEN)( [A-Z0-9]*)?$/.test(cur) && ACT.pts.length) ch = (/(^| )(DCT|THEN) [A-Z0-9]{2,7}$/.test(cur) ? '<button type="button" class="ak-chip pre" data-ak="at:THEN">THEN ›<small>pak další bod</small></button>' : '') + '<span class="ak-cl">Body tratě:</span>' + ACT.pts.map(x => `<button type="button" class="ak-chip" data-ak="pt:${esc(x)}">${esc(x)}</button>`).join('');
   d.querySelector('#ak-chips').innerHTML = ch;
   const ctx = d.querySelector('#ak-ctx');
   if (ACT.abc) { ctx.className = 'ak-ctx abc'; ctx.innerHTML = letters('at:', null) + keyBtn('abc:', '‹ INSTR.', 't sm', 'tlačítka') + keyBtn('at: ', 'MEZERA', 't sm') }
@@ -1378,7 +1395,7 @@ function bind(api) {
     }
     if (b.dataset.akNew != null) {
       const f = ctxOf(b.dataset.akO, b.dataset.akNew); if (!f) return; const i = idxOf(f, 'info'); if (i < 0) return;
-      open(b.dataset.akO, b.dataset.akNew, i); HINT = f.v.info ? `Písmeno nového ATIS. Hodnoty z ${f.v.info} zůstanou – přepíšete jen to, co se změnilo.` : null; renderDock(); return;
+      open(b.dataset.akO, b.dataset.akNew, i); if (ACT) ACT.wantNew = true; HINT = f.v.info ? `Písmeno nového ATIS. Hodnoty z ${f.v.info} zůstanou – přepíšete jen to, co se změnilo.` : null; renderDock(); return;
     }
     if (b.dataset.akPreset) { const rem = DRAFT.rem; DRAFT = presetCfg(b.dataset.akPreset); DRAFT.rem = rem; cfgRedraw(); return }
     if (b.dataset.akMv) { const [t, k, dd] = b.dataset.akMv.split('|'), L = DRAFT[t], i = L.findIndex(c => c.k === k), j = i + (+dd); if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; cfgRedraw(`[data-ak-mv="${t}|${k}|${dd}"]`) }
