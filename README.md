@@ -282,7 +282,8 @@ na vlastní klávesnici eTechLogu místo klávesnice iPadu. Ťuknutím na polí�
 - Tah prstem po klávesnici neposouvá stránku pod ní (od 0.7.42); stránka se posouvá tahem nad klávesnicí.
 - Klávesa se zapíše při zvednutí prstu na téže klávese (od 0.7.47): počítá se i pevnější nebo delší stisk (do 1,5 s) a malý
   pohyb prstu (turbulence); když prst sjede na jinou klávesu nebo se posune víc, nezapíše se nic. Stisknutá klávesa hned
-  ztmavne.
+  ztmavne. Ťuknutí na klávesu se nepropíše na to, co leží pod klávesnicí (od 0.7.55): dřív *Hotovo* zavřelo klávesnici
+  a stejné ťuknutí ještě stisklo tlačítko pod ní (třeba *Poznámka* v boční liště).
 - Vítr v poli ATIS a na klávesnici zůstává ve tvaru `250/08` (při psaní `250/8`). V přepsaném řádku do OFP se píše se stupni
   a uzly (od 0.7.49 jen tam): `250° 08 kt`, `250° 08G18 kt`, `VRB 03 kt`, `250° 08 kt 220V280`.
   Řádek uložený starší verzí (`030/04`) se u otevřeného letu při zobrazení přepíše do nového tvaru (od 0.7.48).

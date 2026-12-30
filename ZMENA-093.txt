@@ -1,0 +1,14 @@
+eTechLog – změna Z-093
+Verze: 0.7.55 (navazuje na Z-092 / 0.7.54)
+
+V Supabase se nic nespouští. config.js se nemění.
+
+Klávesnice – ťuknutí se nepropíše pod ni
+- Klávesa se zapíše při zvednutí prstu. U Hotovo se klávesnice hned zavře – a prohlížeč pak stejné ťuknutí poslal
+  ještě na to, co bylo pod ní. Když tam ležela Poznámka z boční lišty, otevřelo se okno Poznámky letu.
+- Teď ťuknutí, které začalo na klávese, nikam dál nejde. Platí pro všechny klávesy, které klávesnici zavřou.
+- Záměrné ťuknutí na tlačítko pod klávesnicí potom (když už je zavřená) funguje normálně.
+
+(Oprava z Z-092, že po Hotovo stránka neposkočí na konec, zůstává.)
+
+Návrat na předchozí verzi: nahrát všechny soubory z eatl-Z-092-v0.7.54.zip.

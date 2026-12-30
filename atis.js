@@ -914,6 +914,9 @@ function dockEl() {
     d.innerHTML = '<div class="ak-in"><button type="button" class="ak-x" data-ak="x" aria-label="Zavřít klávesnici" title="Zavřít klávesnici">×</button><div class="ak-top"><span class="ak-title" id="ak-title"></span><span class="ak-hint" id="ak-hint"></span><div class="ak-chips" id="ak-chips"></div></div><div class="ak-legend" id="ak-legend" hidden></div><div class="ak-grid"><div class="ak-ctx" id="ak-ctx"></div><div class="ak-dig" id="ak-dig"></div><div class="ak-act" id="ak-act"></div></div></div>';
     // sliding a finger over the keys must not scroll the page under the keypad (taps still work)
     d.addEventListener('touchmove', e => { if (e.cancelable) e.preventDefault() }, { passive: false });
+    // a key is pressed when the finger lifts (pointerup); the browser's own tap after it must not go on – the keypad may be
+    // gone by then (Hotovo) and the tap would land on what lies under it (the rail's Poznámka button)
+    d.addEventListener('touchend', e => { if (e.cancelable && e.target.closest && e.target.closest('[data-ak]')) e.preventDefault() }, { passive: false });
     document.body.appendChild(d);
   }
   return d;
@@ -1342,7 +1345,7 @@ const remList = s => String(s || '').split(',').map(x => x.trim().toUpperCase())
 function cfgResult() { const rem = document.getElementById('ak-rem'); if (rem) DRAFT.rem = remList(rem.value); return sanitize(DRAFT) }
 
 // ---------- events ----------
-let KDOWN = null, KSKIP = 0;
+let KDOWN = null, KSKIP = 0, KPOS = null;
 function bind(api) {
   API = api;
   document.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; const k = e.target.closest && e.target.closest('#akdock [data-ak]');
@@ -1350,7 +1353,12 @@ function bind(api) {
   document.addEventListener('pointerup', e => { const d = KDOWN; KDOWN = null; if (!d || e.pointerId !== d.id) return; d.k.classList.remove('down');
     const over = document.elementFromPoint(e.clientX, e.clientY), same = over && over.closest('[data-ak]') === d.k;
     if (!same || !d.k.isConnected || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 18 || Date.now() - d.t > 1500) return;
-    KSKIP = Date.now(); press(d.k.dataset.ak) }, true);
+    KSKIP = Date.now(); KPOS = { x: e.clientX, y: e.clientY, t: KSKIP }; press(d.k.dataset.ak) }, true);
+  // and where the browser still sends that tap: off the keypad, at the same spot, right after the press – ignored
+  window.addEventListener('click', e => { const k = KPOS; if (!k || Date.now() - k.t > 700) return;
+    if (e.target.closest && e.target.closest('#akdock')) return;
+    if (Math.hypot(e.clientX - k.x, e.clientY - k.y) > 30) return;
+    KPOS = null; e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation() }, true);
   document.addEventListener('pointercancel', () => { if (KDOWN) KDOWN.k.classList.remove('down'); KDOWN = null }, true);
   // long press on an ATIS box: a thin bar fills along its bottom edge, at the end the box is marked; the tap that follows is ignored
   let LP = null, LPDONE = false, LPSKIP = 0;
