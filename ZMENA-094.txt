@@ -1,0 +1,28 @@
+eTechLog – změna Z-094
+Verze: 0.7.56 (navazuje na Z-093 / 0.7.55)
+
+V Supabase se nic nespouští. config.js se nemění.
+
+Body od ATC (přidané body)
+- DCT na přidaný bod: v jeho řádku je tlačítko DCT a jde i z klávesnice ATC (DCT BALTU, i DCT BALTU THEN ANG).
+  Body mezi začátkem directu a přidaným bodem se vynechají.
+- Přidaný bod, který leží uvnitř directu, se vynechá stejně jako body z OFP.
+- Nabídka „Za bodem“ při přidání bodu obsahuje i přidané body (BALTU (ATC)). Nový bod jde hned za vybraný.
+  Za bod z OFP jde před body od ATC, které za ním už jsou.
+- Purpurový další bod (i v liště) může být přidaný bod.
+
+Nová trať – vynechat body
+- Tlačítko DCT u bodu teď otevře výběr:
+  - Direct na X teď – z místa, kde letadlo je (jako dřív).
+  - Nová trať: direct na X až od bodu … – vybraný pozdější bod zůstane, body mezi ním a X se vynechají
+    („after RAPET direct ARPEG“, nové routování bez některých bodů).
+  - Vynechat jen X – trať z bodu před X rovnou na bod za ním.
+
+Oprava – direct během directu
+- Když během letěného directu přišel další DCT, začátek se vzal z vynechaného bodu řádku TEĎ. První direct se tím
+  zrušil a vynechaná zůstala jen část trati. Teď nový direct začne tam, kde ten letěný.
+
+Lišta
+- „Další bod“ a „Nad … teď“ jsou stejný bod jako purpurový řádek v logu (dřív se mohly lišit, když nebylo zapsané ATO).
+
+Návrat na předchozí verzi: nahrát všechny soubory z eatl-Z-093-v0.7.55.zip.

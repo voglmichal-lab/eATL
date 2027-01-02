@@ -428,6 +428,14 @@ u kteréhokoli bodu otevře stejnou klávesnici, volný text s diakritikou přes
 - **DCT** nabídne body tratě dál po trase; `DCT MOROK` z klávesnice zkrátí trať stejně jako tlačítko DCT v řádku
   (od bodu, u kterého je instrukce zapsaná). Po vybraném bodu je **THEN ›** a další bod (od 0.7.54):
   `DCT OKABI THEN ANG` vynechá body před OKABI i mezi OKABI a ANG. Tabulka se překreslí hned; *Zpět* v liště vrátí oboje.
+- **Tlačítko DCT u bodu** (od 0.7.56) nabídne: *Direct na X teď* (z místa, kde letadlo je – poslední bod s ATO nebo bod
+  řádku TEĎ), *Nová trať: direct na X až od bodu* (vybraný pozdější bod zůstane, body mezi ním a X se vynechají – „after
+  RAPET direct ARPEG“) a *Vynechat jen X* (trať z bodu před X rovnou na bod za ním).
+- Direct během letěného directu začne tam, kde ten letěný (dřív se vzal vynechaný bod řádku TEĎ – první direct se tím
+  zrušil a vynechaná zůstala jen část trati). Opraveno v 0.7.56.
+- **Body od ATC** (přidané body) v directech (od 0.7.56): DCT na přidaný bod z jeho řádku i z klávesnice (`DCT BALTU`,
+  i s THEN); přidaný bod mezi začátkem a cílem directu se vynechá; další bod (purpurový, lišta) může být i přidaný bod.
+  V nabídce *Za bodem* jsou i přidané body – nový bod jde hned za vybraný (za bodem z OFP před body od ATC, které za ním už jsou).
 - U vynechaného bodu (direct) je přeškrtnutý jen název – instrukce zapsané u něj zůstávají čitelné.
 
 ## Prohlídka údržby před letem / po letu (beta)

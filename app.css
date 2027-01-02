@@ -1,5 +1,5 @@
 /* build stamp – must match version.js; the app warns about a partial upload */
-:root{--etl-build:"0.7.55"}
+:root{--etl-build:"0.7.56"}
 /* publish skeleton equivalents (the demo ran inside a host page that provided these) */
 :root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -327,6 +327,13 @@ table.ofplog .ofp-notebtn.editing{border-color:var(--accent);box-shadow:0 0 0 3p
 /* where the aircraft is now: instructions from ATC go to this leg */
 table.ofplog tr.nowrow td{padding:6px 8px;background:var(--accent-soft);border-top:2px solid var(--accent);border-bottom:2px solid var(--accent)}
 /* the point flown to now (first after TEĎ): accent bar on the left, tinted row, name in the accent colour */
+/* the DCT choice (app.js openDct) and the buttons of an ATC point */
+.dct-sheet{display:grid;gap:10px}
+.dct-sheet .dct-opt{display:flex;flex-direction:column;align-items:center;gap:1px;min-height:52px}
+.dct-sheet .btn.sm.dct-opt{min-height:44px;min-width:76px}
+.dct-sheet .dct-opt small{font-weight:500;font-size:.78rem;opacity:.85}
+.dct-sheet .label{margin-top:6px}
+.xpt-acts{display:grid;gap:4px;justify-items:start}
 table.ofplog tr.nexttgt>td{background:color-mix(in srgb,var(--mag) 7%,var(--surface))}
 table.ofplog tr.nexttgt>td:first-child{box-shadow:inset 5px 0 0 var(--mag)}
 table.ofplog tr.nexttgt>td:nth-child(2)>b{color:var(--mag);font-size:1.08em}
